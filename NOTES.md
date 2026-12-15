@@ -36,3 +36,11 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - src/structure.js: tempo (comb over 1-4 beats of the onset autocorrelation; strict match 33/37 published BPM, 0 half-time errors; was 22/37 with 8 half-time before the comb), sections (novelty on a self-similarity matrix of chroma+timbre+loudness, then label repeats; loudest repeated = chorus, one bridge max), drops (bass returns hard, snapped to a section start).
 - Checked on the owner's 50 songs: mostly 9-13 sections, 2-3 choruses. Drops land within 4 s of a chorus start only 25% of the time (chance 13%), so chorus naming vs drops is unverified without timestamped references.
 - Planet: drops = landmark peak; chorus ground blooms (flower fields), bridge icy, dance break tropical. UI: section strip under the timeline, "What we heard" card.
+
+## Chorus and drop check against synced lyrics (Dec 15)
+- Reference: LRCLIB synced lyrics. Blocks of 3+ consecutive repeated lyric lines = chorus/pre-chorus. 26 of the owner's songs had lyrics whose length matched the file (within 3 s); edits and screen recordings were skipped. Scripts: local/bench/lrc.mjs, chorus.mjs (local only, lyrics are not committed).
+- Repeated blocks cover 48% of a song, so that is chance level.
+- Chorus marks: 81% fall inside a repeated block (50/62); 49% of blocks get a chorus mark. Plausible, kept as is.
+- Drops were barely above chance: 57% (34/60). Rule now: a drop is the chorus landing, so a bass return is kept only within 8 s of a chorus start and snapped to it: 85% (11/13). Fewer drops (about half the songs get none) but almost no wrong ones.
+- Tried and dropped: keeping the drop at its own time when 4-8 s from the chorus start (69%).
+- Caveat: the first repeated line is often the pre-chorus, so this checks "in the repeated part", not the exact chorus start.

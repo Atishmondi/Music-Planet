@@ -111,17 +111,19 @@ test('finds the tempo of a steady beat', () => {
   assert.ok(Math.abs(d.tempo - 120) < 3, `tempo ${d.tempo}`);
 });
 
-test('finds a drop after a build-up', () => {
-  // 10 s quiet pad, 6 s rising high hiss (a riser, thin like real ones), then a loud beat from 16 s.
-  const s = new Float32Array(30 * SR);
+test('finds drops where the chorus lands after a build-up', () => {
+  // Twice: 10 s quiet pad, 6 s rising high hiss (a riser, thin like real ones), then 14 s of loud beat (the chorus).
+  const s = new Float32Array(60 * SR);
   let last = 0;
   for (let i = 0; i < s.length; i++) {
-    const t = i / SR;
+    const t = i / SR, u = t % 30;
     s[i] = 0.1 * Math.sin(2 * Math.PI * 220 * t);
-    if (t >= 10 && t < 16) { const w = rnd(); s[i] += (w - last) * 0.25 * ((t - 10) / 6) ** 2; last = w; }
-    if (t >= 16) { const tb = t % 0.5; s[i] += 0.8 * Math.sin(2 * Math.PI * 50 * tb * (1 + 4 * Math.exp(-tb * 30))) * Math.exp(-tb * 10); }
+    if (u >= 10 && u < 16) { const w = rnd(); s[i] += (w - last) * 0.25 * ((u - 10) / 6) ** 2; last = w; }
+    if (u >= 16) { const tb = t % 0.5; s[i] += 0.8 * Math.sin(2 * Math.PI * 50 * tb * (1 + 4 * Math.exp(-tb * 30))) * Math.exp(-tb * 10) + (rnd() - 0.5) * 0.5 * Math.exp(-(t % 0.25) * 25); } // kick plus full-band hats, like a real chorus
   }
   const d = analyze(s, SR);
-  assert.ok(d.drops.some((t) => Math.abs(t - 16) < 1.5), `drops ${d.drops}`);
+  // Section edges are only good to a few seconds: the drop must land between the riser starting and the beat (10-17 s or 40-47 s).
+  assert.ok(d.drops.length && d.drops.every((t) => (t >= 10 && t <= 17) || (t >= 40 && t <= 47)), `drops ${d.drops}`);
   assert.ok(d.drops.length <= 2, `too many drops ${d.drops}`);
+  for (const t of d.drops) assert.ok(d.sections.some((x) => x.kind === 'chorus' && x.start === t), `drop ${t} is not at a chorus start`);
 });
