@@ -141,6 +141,9 @@ export function findSections({ chroma, bandDb, bands, frames, frameRate, duratio
     else if (once && g.a > firstChorus && !segs.some((h) => h.kind === 'bridge')) g.kind = 'bridge'; // one bridge per song
     else g.kind = 'verse';
   });
+  // K-pop dance breaks lead into a final chorus: a chorus-loud one-off with no chorus after it is that final chorus.
+  const lastChorus = segs.reduce((m, g, i) => (g.kind === 'chorus' ? i : m), -1);
+  segs.forEach((g, i) => { if (g.kind === 'break' && lastChorus >= 0 && i > lastChorus && !segs.slice(i + 1).some((h) => h.kind === 'break')) g.kind = 'chorus'; });
   const sec = (i) => Math.min(duration, i * per / frameRate);
   return segs.map((g, i) => ({ start: i ? sec(g.a) : 0, end: i === segs.length - 1 ? duration : sec(g.b), label: KINDS_ORDER[g.label] || '?', kind: g.kind, energy: Math.round(g.energy * 100) / 100 }));
 }

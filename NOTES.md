@@ -51,3 +51,8 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - Owner's UNFORGIVEN MV rip grew pole-to-pole snowy walls. Cause: heights are scaled per band from the 10th percentile up. In MV rips (and files with extra non-music, like Lemon Tang, 38 s longer than the release) the quietest 10% is near-silence, so all the music mapped high.
 - Fix: the low anchor ignores anything more than 15 dB below the band's median (like broadcast loudness gating). Median height after smoothing: UNFORGIVEN 0.45 -> 0.34, Lemon Tang 0.41 -> 0.34; normal songs move only 0.01-0.04 (0.27-0.36 before). Tempo and chorus checks unchanged.
 - Tried and dropped: pinning every song's median to one height (made all songs' middles the same, losing a real difference between dynamic and constantly loud songs); a 10 dB gate (lowered normal songs about 0.07).
+
+## Final chorus no longer called a "break" (Dec 15)
+- Rule: K-pop dance breaks lead into a final chorus, so a chorus-loud one-off part after the last detected chorus, with no break after it, is the final chorus.
+- Lyric check (26 songs): repeat blocks with a chorus mark 49% -> 55%, chorus marks inside a repeat block 81% -> 81% (57/70), drops inside 85% -> 87%.
+- Tried and dropped: key-shift-invariant chord matching (RefraiD style): recall 52% but precision fell to 71%.
