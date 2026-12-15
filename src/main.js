@@ -4,6 +4,7 @@ import { analyze } from './analyze.js';
 import { createPlanet } from './planet.js';
 import { createFlyer } from './fly.js';
 import { makeDemo, toWav, DEMO_RATE } from './demo.js';
+import { encodePlanet, decodePlanet } from './share.js';
 import './style.css';
 
 const MAX_SECONDS = 600, RATE = 22050;
@@ -206,6 +207,10 @@ async function loadSong(blob, name, autoplay) {
     status('');
     showInsights(next);
     grown = true;
+    if (document.body.classList.contains('viewing')) { // a song dropped on a shared planet: back to the normal app
+      document.body.classList.remove('viewing'); $('own').hidden = true; $('intro').textContent = INTRO;
+      history.replaceState(null, '', location.pathname);
+    }
     setBusy(false);
     if (autoplay) play(); else syncButton();
   } catch (e) {
@@ -302,9 +307,39 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-// Open on the demo planet, already grown.
+// Open on the demo planet, already grown, or on a planet someone shared (#p=... links).
 const demoBlob = new Blob([toWav(makeDemo(), DEMO_RATE)], { type: 'audio/wav' });
-loadSong(demoBlob, 'Demo song', false);
+const INTRO = $('intro').textContent;
+async function openShared(code) {
+  const s = await decodePlanet(code);
+  if (!s) { loadSong(demoBlob, 'Demo song', false).then(() => status("That share link is broken, so here's the demo planet.")); return; }
+  document.body.classList.add('viewing');
+  data = s.data; grown = true;
+  planet.setData(data);
+  document.querySelector(`[data-look="${s.look}"]`).click();
+  $('title').textContent = s.title;
+  $('intro').textContent = 'Someone shared their Music Planet with you. Drag to spin it, or fly over it.';
+  $('own').hidden = false;
+  showInsights(data);
+}
+if (location.hash.startsWith('#p=')) openShared(location.hash.slice(3));
+else loadSong(demoBlob, 'Demo song', false);
+addEventListener('hashchange', () => location.reload()); // another shared link pasted into this tab
+
+// Share link: the planet packed into the link (after #, so no server sees it), never the song.
+$('link').addEventListener('click', async () => {
+  if (!data || busy) return;
+  const link = encodePlanet(data, $('title').textContent, document.body.dataset.look || 'natural')
+    .then((code) => `${location.origin}${location.pathname}#p=${code}`);
+  const done = 'Link copied. Anyone who opens it can spin your planet in 3D. The song itself is not in it.';
+  try { // Safari only allows a copy started right in the click, so hand it the link as a promise
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((t) => new Blob([t], { type: 'text/plain' })) })]);
+    status(done);
+  } catch {
+    try { await navigator.clipboard.writeText(await link); status(done); }
+    catch { history.replaceState(null, '', await link); status('Copy the address bar to share your planet.'); }
+  }
+});
 
 // Save or share a picture of the planet (just the image; the song is never included).
 $('save').addEventListener('click', async () => {

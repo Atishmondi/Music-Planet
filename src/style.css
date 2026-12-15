@@ -11,6 +11,8 @@ button, .button { font: inherit; font-weight: 600; color: #1c1b3a; background: l
 button:hover, .button:hover { transform: translateY(-1px); }
 button:focus-visible, .button:focus-within { outline: 2px solid #8fb4ff; outline-offset: 2px; }
 .panel .title { color: #e8ecf6; margin-top: 14px; }
+a.button { text-decoration: none; }
+.viewing #play, .viewing #choose, .viewing #link, .viewing .timeline { display: none; } /* a shared planet: look, don't play */
 .looks { display: flex; gap: 6px; margin-top: 10px; }
 .looks .button { padding: 4px 12px; font-size: 13px; }
 .looks .button[aria-pressed="true"] { background: #ffffffe0; color: #1c1b3a; }
@@ -55,6 +57,7 @@ button, .button { white-space: nowrap; }
 @media (max-width: 600px) {
   .panel { top: auto; bottom: 12px; left: 12px; right: 12px; max-width: none; max-height: 42vh; overflow-y: auto; padding: 12px 14px; }
   .panel > p:first-of-type, .hint { display: none; }
+  .viewing .panel > p:first-of-type { display: block; } /* a shared planet says so, even on a phone */
   .climb { right: 12px; bottom: calc(42vh + 24px); }
   .steer { left: 12px; bottom: calc(42vh + 24px); grid-template-columns: repeat(3, 52px); gap: 8px; }
   .steer .button, .climb .button { width: 52px; height: 52px; }

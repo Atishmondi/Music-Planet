@@ -9,11 +9,13 @@
   <canvas id="scene" aria-label="A 3D planet grown from the song"></canvas>
   <div class="panel">
     <h1>Music Planet</h1>
-    <p>Drop in a song and watch it grow its own planet.</p>
+    <p id="intro">Drop in a song and watch it grow its own planet.</p>
     <div class="row">
       <button id="play">Play</button>
       <label id="choose" class="button">Choose a song<input id="file" type="file" accept="audio/*" hidden /></label>
       <button id="save" class="button" title="Save or share a picture of your planet">Save picture</button>
+      <button id="link" class="button" title="Copy a link anyone can open to spin your planet in 3D. The song itself is not in it.">Share link</button>
+      <a id="own" class="button" href="./" hidden>Make your own</a>
       <button id="fly" class="button" title="Fly low over the planet (F to fly or land, Esc to land)">Fly</button>
     </div>
     <div class="looks" role="group" aria-label="Look">
