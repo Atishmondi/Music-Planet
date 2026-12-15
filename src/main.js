@@ -55,8 +55,23 @@ function setFlying(on) {
   if (on) document.activeElement?.blur(); // so arrows and Space fly instead of moving the slider or pressing buttons
   else if (document.activeElement === document.body) $('fly').focus(); // keyboard users land where they took off
   $('fly').textContent = on ? 'Land' : 'Fly';
-  $('climb').hidden = $('steer').hidden = !on;
+  $('climb').hidden = $('steer').hidden = $('crosshair').hidden = !on;
+  if (!on && document.pointerLockElement) document.exitPointerLock();
 }
+// Looking around while flying: click the scene to grab the mouse; touch and pen drag instead.
+const canvas = renderer.domElement;
+let drag = null;
+canvas.addEventListener('pointerdown', (e) => {
+  if (!fly.on) return;
+  if (e.pointerType === 'mouse' && canvas.requestPointerLock) canvas.requestPointerLock();
+  else drag = { x: e.clientX, y: e.clientY };
+});
+addEventListener('pointermove', (e) => {
+  if (!fly.on) return;
+  if (document.pointerLockElement === canvas) fly.look(e.movementX, e.movementY);
+  else if (drag) { fly.look((e.clientX - drag.x) * 1.5, (e.clientY - drag.y) * 1.5); drag = { x: e.clientX, y: e.clientY }; }
+});
+addEventListener('pointerup', () => { drag = null; });
 $('fly').onclick = () => setFlying(!fly.on);
 // Hold-to-fly buttons for mouse and touch (climb on the right, steer on the left).
 for (const b of document.querySelectorAll('#climb button, #steer button')) {

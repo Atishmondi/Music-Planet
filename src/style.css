@@ -66,3 +66,6 @@ button, .button { white-space: nowrap; }
   .steer { left: 12px; bottom: calc(42vh + 24px); grid-template-columns: repeat(3, 52px); gap: 8px; }
   .steer .button, .climb .button { width: 52px; height: 52px; }
 }
+.crosshair { position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; pointer-events: none; mix-blend-mode: difference;
+  background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; }
+.crosshair[hidden] { display: none; }

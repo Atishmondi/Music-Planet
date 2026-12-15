@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { COLS, BANDS, CITY_COLS, CITY_ROWS } from './analyze.js';
 
 // Astro Bot-like toy world: bright, glossy, chunky, rounded. Not realistic.
@@ -52,7 +52,7 @@ export const LOOKS = {
 const ROOFS = [[1, 0.35, 0.35], [0.25, 0.55, 1], [1, 0.75, 0.2], [0.6, 0.35, 0.95], [0.2, 0.75, 0.6]];
 const MAX_BUILDINGS = 450, TREES = 900;
 
-const BLOCKS = '16.0', STEP = '0.05'; // blocky land: cells per half cube face, and terrace height
+const N_BLOCKS = 40, BLOCKS = N_BLOCKS.toFixed(1), STEP = '0.1'; // land is cube columns: cells per half cube face, block height in terrain units
 const noise = /* glsl */ `
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
@@ -82,10 +82,15 @@ vec2 dirToUv(vec3 d) {
   return vec2(phi / 6.2831853, 1.0 - acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
 }
 const float BLOCKS = ${BLOCKS}, STEP = ${STEP};
+// Cube-sphere grid: each face of a cube split into (2*BLOCKS)^2 cells, pushed out onto the sphere.
+vec3 cellCenter(vec3 p) {
+  vec3 a = abs(p); float m = max(a.x, max(a.y, a.z));
+  vec3 s = (floor(p / m * BLOCKS) + 0.5) / BLOCKS;
+  if (a.x >= m) s.x = sign(p.x); else if (a.y >= m) s.y = sign(p.y); else s.z = sign(p.z);
+  return normalize(s);
+}
 float terrainH(vec3 p, vec2 uv, float reveal) {
-  // Snap to a cube-sphere grid so every cell gets one flat height: block columns, not smooth hills.
-  vec3 c = p / max(max(abs(p.x), abs(p.y)), abs(p.z));
-  p = normalize(floor(c * BLOCKS + 0.5) / BLOCKS);
+  p = cellCenter(p); // one height per block column
   uv = dirToUv(p);
   float lat = abs(uv.y * 2.0 - 1.0);
   float pole = 1.0 - smoothstep(0.5, 0.78, lat); // time has no meaning at the poles, keep them calm
@@ -117,22 +122,29 @@ float terrainH(vec3 p, vec2 uv, float reveal) {
   // Drops become landmark peaks: one tall mountain where the drop lands, mid-latitude.
   float drop = texture2D(uSect, vec2(look.x, 0.5)).g * reveal;
   h += drop * exp(-pow((uv.y - 0.55) / 0.09, 2.0)) * (0.45 + 0.25 * fbm(p * 6.0));
-  if (h > SEA) h = SEA + 0.01 + floor((h - SEA) / STEP) * STEP; // terraces; +0.01 keeps the lowest step above water
+  if (h > SEA) h = SEA + 0.01 + floor((h - SEA) / STEP + 0.5) * STEP; // terraces; +0.01 keeps the lowest step above water
   return clamp(h, 0.0, 1.0);
 }
 float radiusAt(float h) { return 1.0 + max(h, SEA) * uAmp; }
 `;
 
+// Ground: one radial box per grid cell, from the planet's core up to its terrain height.
 const groundVS = /* glsl */ `
-varying float vH, vReveal; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
+attribute vec3 aCell; // cell centre on the cube
+varying float vH, vReveal, vLevel; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
 ${noise}${terrain}
 void main() {
-  vec3 dir = normalize(position);
-  vec2 uv0 = dirToUv(dir);
-  float reveal = revealAt(uv0.x);
-  float h = terrainH(dir, uv0, reveal);
-  vH = h; vReveal = reveal; vUv = uv0; vObj = dir;
-  vPos = (modelMatrix * vec4(dir * radiusAt(h), 1.0)).xyz;
+  vec3 a = abs(aCell);
+  vec3 u = a.x > 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+  vec3 v = a.z > 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+  vec3 dir = normalize(aCell + (position.x * u + position.z * v) / BLOCKS);
+  vec3 mid = normalize(aCell);
+  vec2 uvMid = dirToUv(mid);
+  float reveal = revealAt(uvMid.x);
+  float h = terrainH(mid, uvMid, reveal);
+  float top = max(h, SEA);
+  vH = h; vReveal = reveal; vUv = dirToUv(dir); vObj = dir; vLevel = top * position.y;
+  vPos = (modelMatrix * vec4(dir * (1.0 + vLevel * uAmp), 1.0)).xyz;
   vUp = normalize(mat3(modelMatrix) * dir);
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }`;
@@ -140,13 +152,13 @@ void main() {
 const groundFS = /* glsl */ `
 uniform float uTime; uniform sampler2D uCity, uSect;
 uniform vec3 uSun, cSky, cTrunk, cDeep, cShallow, cLagoon, cSand, cGrass, cForest, cRock, cSnow, cShade, cRim, cBloom, cFlower, cIce, cTropic;
-varying float vH, vReveal; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
+varying float vH, vReveal, vLevel; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
 const float SEA = 0.18;
 ${noise}
 void main() {
   vec3 up = normalize(vUp), V = normalize(cameraPosition - vPos);
   vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
-  if (dot(n, up) < 0.0) n = -n;
+  if (dot(n, V) < 0.0) n = -n; // boxes are drawn double-sided: face the camera
   bool sea = vH < SEA;
   if (sea) {
     float w = fbm(vObj * 25.0 + vec3(uTime * 0.4, 0.0, uTime * 0.3));
@@ -177,7 +189,7 @@ void main() {
   }
   // Voxel look: grass blocks get dirt sides with a green lip, cliffs stay stone.
   float wall = step(0.35, slope) * (sea ? 0.0 : 1.0);
-  float t = fract((vH - SEA - 0.01) / ${STEP}); // 0 at the bottom of a terrace step, 1 at its top
+  float t = fract((vLevel - SEA - 0.01) / ${STEP}); // 0 at the bottom of a terrace step, 1 at its top
   vec3 dirt = mix(vec3(0.47, 0.32, 0.19), cTrunk, 0.3);
   if (wall > 0.5 && vH < 0.6) col = (t > 0.72 || t < 0.03) ? col : dirt;
   else if (wall > 0.5 && vH < 0.85) col = mix(col, cRock, 0.8);
@@ -188,7 +200,8 @@ void main() {
   vec3 cb = vObj / max(max(abs(vObj.x), abs(vObj.y)), abs(vObj.z));
   col *= 0.86 + 0.26 * hash(floor(cb * ${BLOCKS} * 8.0 + 0.5));
   vec3 f = abs(fract(cb * ${BLOCKS} + 0.5) - 0.5);
-  col *= 1.0 - 0.3 * step(0.465, max(f.x, max(f.y, f.z))) * (1.0 - wall) * (sea ? 0.4 : 1.0);
+  float seam = wall > 0.5 ? step(t, 0.06) : step(0.465, max(f.x, max(f.y, f.z)));
+  col *= 1.0 - 0.3 * seam * (sea ? 0.4 : 1.0);
   // Realistic-ish light: sun with a soft terminator, sky/bounce ambient, shaded block walls, water fresnel, atmospheric haze.
   float d = dot(n, uSun);
   float day = smoothstep(-0.08, 0.3, dot(up, uSun)); // planet-scale day and night
@@ -219,7 +232,7 @@ attribute vec3 aDir, aScale, aColor; uniform float uTime;
 varying vec3 vN, vCol, vLocal, vW, vUpW; varying float vFresh;
 ${noise}${terrain}
 void main() {
-  vec3 d = normalize(aDir);
+  vec3 d = ${kind === 'building' ? 'cellCenter(normalize(aDir))' : 'normalize(aDir)'};
   vec2 uv2 = dirToUv(d);
   float rv = revealAt(uv2.x);
   float h = terrainH(d, uv2, rv);
@@ -229,6 +242,13 @@ void main() {
   ${kind !== 'building' ? 'lp.xz += vec2(sin(uTime * 1.6 + d.x * 40.0), cos(uTime * 1.3 + d.z * 40.0)) * 0.07 * lp.y; // gentle sway' : ''}
   vec3 wp = d * (radiusAt(h) - 0.002) + t * lp.x + d * lp.y + b * lp.z;
   vN = normalize(mat3(modelMatrix) * (t * normal.x + d * normal.y + b * normal.z));
+  ${kind === 'building' ? `// Block towers: fill one grid cell, height in whole blocks.
+  vec3 cc = d / max(abs(d.x), max(abs(d.y), abs(d.z)));
+  vec3 cu = abs(cc.x) > 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), cv = abs(cc.z) > 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+  float blk = ${STEP} * uAmp, tall = max(1.0, floor(aScale.y / blk + 0.5)) * blk * show * clamp(rv, 0.0, 1.3);
+  vec3 cd = normalize(cc + (position.x * cu + position.z * cv) * 0.8 / BLOCKS);
+  wp = cd * (radiusAt(h) + position.y * tall);
+  vN = normalize(mat3(modelMatrix) * (cu * normal.x + d * normal.y + cv * normal.z));` : ''}
   vCol = aColor; vLocal = position; vUpW = normalize(mat3(modelMatrix) * d);
   float since = fract(uProgress - uv2.x);
   vFresh = uProgress >= 1.0 ? 0.0 : exp(-since * 50.0);
@@ -261,14 +281,21 @@ void main() {
   gl_FragColor = vec4(lit, 1.0);
 }`;
 
-// Even sphere (no pinch at the poles), each point stored once to save memory.
-function evenSphere() {
-  const g = new THREE.IcosahedronGeometry(1, 150);
-  g.deleteAttribute('uv');
-  g.deleteAttribute('normal');
-  return mergeVertices(g, 1e-6);
+// One box per cell of the cube-sphere grid; the shader stretches each into a column.
+function blockColumns() {
+  const n = N_BLOCKS, cells = [];
+  for (let axis = 0; axis < 3; axis++) for (const sg of [-1, 1]) for (let i = 0; i < 2 * n; i++) for (let j = 0; j < 2 * n; j++) {
+    const c = [0, 0, 0], o = [0, 1, 2].filter((k) => k !== axis);
+    c[axis] = sg; c[o[0]] = (i - n + 0.5) / n; c[o[1]] = (j - n + 0.5) / n;
+    cells.push(...c);
+  }
+  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const g = new THREE.InstancedBufferGeometry();
+  g.setIndex(box.index); g.setAttribute('position', box.attributes.position);
+  g.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(cells), 3));
+  g.instanceCount = cells.length / 3;
+  return g;
 }
-
 function dirFromUv(u, v) {
   const phi = u * Math.PI * 2, th = (1 - v) * Math.PI;
   return [-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)];
@@ -297,7 +324,8 @@ export function createPlanet() {
   const uName = (k, v) => (Array.isArray(v) ? 'c' : 'u') + k[0].toUpperCase() + k.slice(1);
   for (const [k, v] of Object.entries(look)) uniforms[uName(k, v)] = { value: Array.isArray(v) ? new THREE.Color(...v) : v };
 
-  const ground = new THREE.Mesh(evenSphere(), new THREE.ShaderMaterial({ uniforms, vertexShader: groundVS, fragmentShader: groundFS }));
+  const ground = new THREE.Mesh(blockColumns(), new THREE.ShaderMaterial({ uniforms, vertexShader: groundVS, fragmentShader: groundFS, side: THREE.DoubleSide }));
+  ground.frustumCulled = false;
 
   // Buildings: boxes standing on their base, filled from the city map in setData.
   const bGeo = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
