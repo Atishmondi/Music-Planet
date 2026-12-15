@@ -47,7 +47,8 @@ for (const b of document.querySelectorAll('[data-look]')) b.onclick = () => {
 
 // Keyboard flying: F or the Fly button starts, Esc lands back in orbit.
 const fly = createFlyer({ camera, group: planet.group, groundAt: (dirs) => planet.groundAt(renderer, dirs) });
-const ORBIT_HINT = $('hint').textContent;
+let ORBIT_HINT = $('hint').textContent;
+const ORBIT_HINT_SONG = ORBIT_HINT;
 function setFlying(on) {
   if (on === fly.on) return;
   on ? fly.enter() : fly.exit();
@@ -210,6 +211,7 @@ async function loadSong(blob, name, autoplay) {
     if (document.body.classList.contains('viewing')) { // a song dropped on a shared planet: back to the normal app
       document.body.classList.remove('viewing'); $('own').hidden = true; $('intro').textContent = INTRO;
       history.replaceState(null, '', location.pathname);
+      $('hint').textContent = ORBIT_HINT = ORBIT_HINT_SONG;
     }
     setBusy(false);
     if (autoplay) play(); else syncButton();
@@ -320,6 +322,7 @@ async function openShared(code) {
   $('title').textContent = s.title;
   $('intro').textContent = 'Someone shared their Music Planet with you. Drag to spin it, or fly over it.';
   $('own').hidden = false;
+  $('hint').textContent = ORBIT_HINT = 'A shared planet · drag to spin · scroll to zoom · F to fly';
   showInsights(data);
 }
 if (location.hash.startsWith('#p=')) openShared(location.hash.slice(3));
