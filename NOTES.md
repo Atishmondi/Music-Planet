@@ -56,3 +56,8 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - Rule: K-pop dance breaks lead into a final chorus, so a chorus-loud one-off part after the last detected chorus, with no break after it, is the final chorus.
 - Lyric check (26 songs): repeat blocks with a chorus mark 49% -> 55%, chorus marks inside a repeat block 81% -> 81% (57/70), drops inside 85% -> 87%.
 - Tried and dropped: key-shift-invariant chord matching (RefraiD style): recall 52% but precision fell to 71%.
+
+## Energy on MV rips: tried, nothing shipped (Dec 15)
+- UNFORGIVEN MV rip scores energy 0.00; published (Tunebat/Spotify) is 88. The file is 4:19, the release 3:02. Its loud parts are as loud as normal songs (p90 -3.7 dBFS), but half the file is 10-14 dB quieter (whistle intro, breakdowns, MV extras).
+- Variants tested on 30 refs (rho vs published energy) plus UNFORGIVEN: current 0.72 / 0.00; 15 dB gate 0.66 / 0.12; loudest 70% 0.66 / 0.31; drum-active 10 s parts only 0.72 / 0.00; rough blend 0.83 / 0.22; upper half 0.57 / 0.00; share near peak 0.67 / 0.20. In every case UNFORGIVEN stays below all 30 refs. None shipped.
+- The reference set can't judge calm vs intense: only 1 of 30 songs is below 60 energy. Needs calm K-pop (ballads, R&B) with published energy before energy maths can be improved honestly.
