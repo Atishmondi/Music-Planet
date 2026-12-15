@@ -26,3 +26,8 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - density/brightness rescaled (they saturated at 1.0 on all pop songs).
 - New `energy` = loudness relative to the song's own peaks + small volume swing, gated by drum activity. Ranks songs like published energy, rho 0.66. Gain-independent so screen recordings work.
 - rough = 0.55 energy + 0.3 density + 0.15 brightness.
+
+## Vocal separation trial (Dec 15) — not shipped
+- Tried centre-minus-sides energy (200 Hz-4 kHz) as a "vocals now" signal on 48 of the owner's songs.
+- It is independent of loudness (avg corr 0.02) but failed the sanity check: it was lower in the instrumental intro than in the rest of the song for only 22/48 songs (coin-flip). K-pop centres synth leads, snares and bass too.
+- Owner's rule: ship only if it clearly improves quality. It didn't. Real ML separation (Demucs-style, 100-300 MB model) is the after-Friday option.
