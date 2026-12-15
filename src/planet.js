@@ -64,6 +64,7 @@ float terrainH(vec3 p, vec2 uv, float reveal) {
   wide = wide / 15.0 * reveal * pole;
   float peak = max(song - wide, 0.0);
   float h = 0.05 + 0.22 * continent * reveal + 0.38 * song + (fbm(p * 2.5) - 0.5) * 0.06;
+  h = h > SEA ? SEA + (h - SEA) * 1.7 : h; // land climbs quickly from the shore, so beaches stay a thin ring
   h = max(h, smoothstep(0.53, 0.62, fbm(p * 4.0 + 11.0)) * 0.3 * reveal); // small sandy islands in every sea
   float land = smoothstep(0.24, 0.36, h); // flat band near the sea stays beach
   h += land * fbm(p * 8.0) * 0.18;                              // rounded toy lumps, only upward so no holes
@@ -105,7 +106,7 @@ void main() {
   float slope = 1.0 - dot(n, up);
   vec3 col;
   if (sea) col = mix(mix(cDeep, cShallow, smoothstep(0.04, SEA, vH)), vec3(0.45, 0.95, 0.9), smoothstep(SEA - 0.035, SEA, vH)); // bright lagoon edge
-  else if (vH < 0.24) col = cSand; // thin beach ring; the rest of the land is green
+  else if (vH < 0.215) col = cSand; // thin beach ring; the rest of the land is green
   else if (vH < 0.55) col = mix(cGrass, cForest, smoothstep(0.5, 0.62, fbm(vObj * 6.0)));
   else if (vH < 0.8) col = cRock;
   else col = cSnow;
@@ -126,7 +127,7 @@ void main() {
 const SHOW = {
   building: 'step(SEA + 0.02, h) * step(h, 0.45)',
   tree: 'step(0.27, h) * step(h, 0.53) * step(0.47, fbm(d * 6.0))',
-  palm: 'step(SEA + 0.01, h) * step(h, 0.235)',
+  palm: 'step(SEA + 0.01, h) * step(h, 0.21)',
 };
 const propVS = (kind, trunkTop = 0) => /* glsl */ `
 attribute vec3 aDir, aScale, aColor; uniform float uTime;
