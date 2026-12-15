@@ -98,7 +98,7 @@ function showInsights(d) {
   if (d.tempo > 0) rows.push(['Tempo', `${Math.round(d.tempo)} BPM`]);
   if (Array.isArray(d.onsets)) rows.push(['Drum hits', String(d.onsets.length)]);
   const e = d.character && d.character.energy;
-  if (typeof e === 'number') rows.push(['Energy', e < 0.35 ? 'calm' : e < 0.65 ? 'lively' : 'intense']);
+  if (typeof e === 'number') rows.push(['Energy', e < 0.3 ? 'laid-back' : e < 0.6 ? 'lively' : 'intense']); // relative to pop songs, which are all fairly energetic
   if (Array.isArray(d.sections)) rows.push(['Choruses', String(secs.filter((s) => s.kind === 'chorus').length)]);
   if (Array.isArray(d.drops)) rows.push(['First drop', drops.length ? mmss(Math.min(...drops)) : 'none']);
   for (const [k, v] of rows) {

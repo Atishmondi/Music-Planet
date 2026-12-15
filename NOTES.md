@@ -33,6 +33,6 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - Owner's rule: ship only if it clearly improves quality. It didn't. Real ML separation (Demucs-style, 100-300 MB model) is the after-Friday option.
 
 ## Song structure (Dec 15)
-- src/structure.js: tempo (onset autocorrelation, 30/37 match published BPM), sections (novelty on a self-similarity matrix of chroma+timbre+loudness, then label repeats; loudest repeated = chorus, one bridge max), drops (bass returns hard, snapped to a section start).
+- src/structure.js: tempo (comb over 1-4 beats of the onset autocorrelation; strict match 33/37 published BPM, 0 half-time errors; was 22/37 with 8 half-time before the comb), sections (novelty on a self-similarity matrix of chroma+timbre+loudness, then label repeats; loudest repeated = chorus, one bridge max), drops (bass returns hard, snapped to a section start).
 - Checked on the owner's 50 songs: mostly 9-13 sections, 2-3 choruses. Drops land within 4 s of a chorus start only 25% of the time (chance 13%), so chorus naming vs drops is unverified without timestamped references.
 - Planet: drops = landmark peak; chorus ground blooms (flower fields), bridge icy, dance break tropical. UI: section strip under the timeline, "What we heard" card.

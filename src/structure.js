@@ -17,22 +17,25 @@ export function findTempo(flux, frameRate) {
   for (const v of z) c0 += v * v;
   if (c0 < 1e-12) return 0;
   const lo = Math.round(frameRate * 60 / 200), hi = Math.round(frameRate * 60 / 60);
-  const ac = new Float64Array(hi + 2);
-  for (let L = lo - 1; L <= hi + 1; L++) {
+  const maxL = hi * 4 + 2, ac = new Float64Array(maxL + 1);
+  for (let L = 1; L <= maxL && L < n; L++) {
     let c = 0;
     for (let i = 0; i + L < n; i++) c += z[i] * z[i + L];
     ac[L] = c / c0;
   }
+  // Pick the beat by how well every beat lines up (comb over 1-4 beats), not one repeat:
+  // a kick-snare pattern repeats every 2 beats and would otherwise win at half speed.
+  const at = (x) => { const i = Math.floor(x), f = x - i; return i + 1 <= maxL ? ac[i] * (1 - f) + ac[i + 1] * f : 0; };
   let best = -Infinity, bl = 0;
-  for (let L = lo; L <= hi; L++) {
-    const bpm = 60 * frameRate / L, prior = Math.exp(-0.5 * (Math.log2(bpm / 120) / 0.9) ** 2);
-    const s = ac[L] * (0.6 + 0.4 * prior);
-    if (s > best) { best = s; bl = L; }
+  for (let L = lo; L <= hi; L += 0.25) {
+    let comb = 0;
+    for (let k = 1; k <= 4; k++) comb += at(L * k);
+    const bpm = 60 * frameRate / L, prior = Math.exp(-0.5 * (Math.log2(bpm / 125) / 0.7) ** 2);
+    const sc = comb / 4 * (0.5 + 0.5 * prior);
+    if (sc > best) { best = sc; bl = L; }
   }
-  if (best <= 0.05) return 0;
-  // Parabolic refinement between neighbouring lags for sub-frame precision.
-  const a = ac[bl - 1], b = ac[bl], c = ac[bl + 1], d = (a - c) / (2 * (a - 2 * b + c) || 1);
-  return Math.round(60 * frameRate / (bl + Math.max(-0.5, Math.min(0.5, d))) * 10) / 10;
+  if (best <= 0.02) return 0;
+  return Math.round(60 * frameRate / bl * 10) / 10;
 }
 
 // Sections: split where the sound changes (novelty in the self-similarity matrix),
