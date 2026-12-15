@@ -2,3 +2,6 @@ node_modules/
 dist/
 .DS_Store
 .claude/settings.local.json
+HANDOFF.md
+local/
+public/tmp-songs/
