@@ -20,6 +20,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 100);
 camera.position.set(0, 0.9, 3.7);
+const sunDir = new THREE.Vector3();
 const controls = new OrbitControls(camera, renderer.domElement);
 Object.assign(controls, { enablePan: false, enableDamping: true, dampingFactor: 0.08, rotateSpeed: 0.6, zoomSpeed: 0.8, minDistance: 1.45, maxDistance: 8 });
 // Idle auto-spin rests while the user drags and for 3 s after, then eases back in over 2 s.
@@ -189,6 +190,9 @@ renderer.setAnimationLoop(() => {
   planet.group.rotation.y = spin;
   planet.group.scale.setScalar(1 + 0.035 * pulse * motion);
   controls.update();
+  // Sun sits over the viewer's right shoulder, so whatever side you orbit to is lit.
+  sunDir.copy(camera.position).normalize().applyAxisAngle(camera.up, 0.6).add(camera.up.clone().multiplyScalar(0.35)).normalize();
+  planet.uniforms.uSun.value.copy(sunDir);
   renderer.render(scene, camera);
 });
 
