@@ -46,12 +46,20 @@ float terrainH(vec3 p, vec2 uv, float reveal) {
   float pole = 1.0 - smoothstep(0.5, 0.78, lat); // time has no meaning at the poles, keep them calm
   // South = bass, north = highs. Noise wobbles the lookup so land forms continents.
   vec2 look = vec2(uv.x + (fbm(p * 1.2 + 7.0) - 0.5) * 0.14, clamp(uv.y + (fbm(p * 1.4) - 0.5) * 0.45, 0.0, 1.0));
-  // Noise mask turns loud stretches into blobby continents instead of pole-to-pole walls.
-  float song = texture2D(uHeight, look).r * reveal * pole * (0.45 + 0.9 * fbm(p * 2.2 + 21.0));
-  float h = song + (fbm(p * 2.5) - 0.5) * 0.12;
+  // Blur across neighbouring pitch bands so land comes out as solid shapes, not scraps.
+  float s0 = texture2D(uHeight, look).r;
+  float s1 = texture2D(uHeight, vec2(look.x, clamp(look.y - 0.07, 0.0, 1.0))).r;
+  float s2 = texture2D(uHeight, vec2(look.x, clamp(look.y + 0.07, 0.0, 1.0))).r;
+  float s3 = texture2D(uHeight, vec2(look.x - 0.012, look.y)).r;
+  float s4 = texture2D(uHeight, vec2(look.x + 0.012, look.y)).r;
+  // ...and across a few seconds, so quick changes don't paint pole-to-pole stripes.
+  float song = (0.3 * s0 + 0.175 * (s1 + s2 + s3 + s4)) * reveal * pole;
+  // Big smooth continent shapes; the song raises them, so loud parts become land.
+  float continent = smoothstep(0.3, 0.7, fbm(p * 1.3 + 21.0));
+  float h = 0.05 + 0.22 * continent * reveal + 0.6 * song + (fbm(p * 2.5) - 0.5) * 0.06;
   h = max(h, smoothstep(0.53, 0.62, fbm(p * 4.0 + 11.0)) * 0.3 * reveal); // small sandy islands in every sea
   float land = smoothstep(0.24, 0.36, h); // flat band near the sea stays beach
-  h += land * (fbm(p * 8.0) - 0.4) * 0.4;                       // rounded toy lumps everywhere on land
+  h += land * fbm(p * 8.0) * 0.18;                              // rounded toy lumps, only upward so no holes
   h += smoothstep(0.2, 0.6, song) * pow(fbm(p * 4.0 + 3.0), 1.3) * (1.1 + 0.6 * uRough); // chunky mountain ranges
   return clamp(h, 0.0, 1.0);
 }
