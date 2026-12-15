@@ -157,7 +157,7 @@ const SHOW = {
 };
 const propVS = (kind, trunkTop = 0) => /* glsl */ `
 attribute vec3 aDir, aScale, aColor; uniform float uTime;
-varying vec3 vN, vCol, vLocal, vW; varying float vFresh;
+varying vec3 vN, vCol, vLocal, vW, vUpW; varying float vFresh;
 ${noise}${terrain}
 void main() {
   vec3 d = normalize(aDir);
@@ -170,7 +170,7 @@ void main() {
   ${kind !== 'building' ? 'lp.xz += vec2(sin(uTime * 1.6 + d.x * 40.0), cos(uTime * 1.3 + d.z * 40.0)) * 0.07 * lp.y; // gentle sway' : ''}
   vec3 wp = d * (radiusAt(h) - 0.002) + t * lp.x + d * lp.y + b * lp.z;
   vN = normalize(mat3(modelMatrix) * (t * normal.x + d * normal.y + b * normal.z));
-  vCol = aColor; vLocal = position;
+  vCol = aColor; vLocal = position; vUpW = normalize(mat3(modelMatrix) * d);
   float since = fract(uProgress - uv2.x);
   vFresh = uProgress >= 1.0 ? 0.0 : exp(-since * 50.0);
   vW = (modelMatrix * vec4(wp, 1.0)).xyz;
@@ -179,14 +179,16 @@ void main() {
 
 const propFS = (kind, trunkTop = 0) => /* glsl */ `
 uniform vec3 uSun, cShade, cWindow, cTrunk, cLeaf; uniform float uFlash, uCityGlow, uLeafMix, uNight;
-varying vec3 vN, vCol, vLocal, vW; varying float vFresh;
+varying vec3 vN, vCol, vLocal, vW, vUpW; varying float vFresh;
 void main() {
   vec3 n = normalize(vN), V = normalize(cameraPosition - vW);
+  ${kind !== 'building' ? '// Foliage: bend normals toward the sky so each clump lights as one soft mass, not dark crumbs from orbit.\n  n = normalize(n + normalize(vUpW) * 2.0);' : ''}
   ${kind !== 'building'
     ? `vec3 col = vLocal.y < ${trunkTop.toFixed(2)} ? cTrunk : mix(vCol, cLeaf * (0.6 + 0.6 * vCol.g), uLeafMix);`
     : 'bool roof = vLocal.y > 0.99; vec3 col = roof ? vCol : vec3(1.0, 0.96, 0.9);'}
   float d = dot(n, uSun);
-  vec3 lit = mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d));
+  // Foliage gets a soft, light shadow side: small puffs otherwise read as black rings from orbit.
+  vec3 lit = ${kind !== 'building' ? 'mix(col * mix(cShade, vec3(1.0), 0.35) * 0.8, col, smoothstep(-0.6, 0.4, d))' : 'mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d))'};
   lit += pow(max(dot(n, normalize(uSun + V)), 0.0), 30.0) * 0.35 * step(0.0, d);
   ${kind !== 'building' ? '' : `
   // Windows: a grid on the walls, lit at night and when the song passes.
