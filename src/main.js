@@ -354,29 +354,3 @@ $('link').addEventListener('click', async () => {
   }
 });
 
-// Save or share a picture of the planet (just the image; the song is never included).
-$('save').addEventListener('click', async () => {
-  renderer.render(scene, camera); // read the canvas in the same task, before the browser clears it
-  // Put the planet on a space background with a small caption, so the shared picture stands alone.
-  const src = renderer.domElement, out = document.createElement('canvas');
-  out.width = src.width; out.height = src.height;
-  const g = out.getContext('2d'), bg = g.createRadialGradient(out.width * 0.2, out.height, 0, out.width * 0.5, out.height * 0.5, out.width * 0.8);
-  const [c0, c1] = { neon: ['#0d4a6a', '#1a0630'], candy: ['#3f7fa8', '#4a3270'], persona: ['#0a2a6a', '#1f5fd0'], sekiro: ['#2c3a36', '#7a4a26'], wuwa: ['#6ab8c8', '#4f8fc0'], fortnite: ['#0a7ae0', '#7a3cff'] }[document.body.dataset.look] || ['#1d4f6e', '#241a4d'];
-  bg.addColorStop(0, c0); bg.addColorStop(1, c1);
-  g.fillStyle = bg; g.fillRect(0, 0, out.width, out.height);
-  g.drawImage(src, 0, 0);
-  const fs = Math.round(out.height * 0.03);
-  g.font = `600 ${fs}px ui-rounded, system-ui, sans-serif`; g.fillStyle = '#ffffffcc';
-  g.fillText(`Music Planet · ${$('title').textContent || ''}`, fs, out.height - fs);
-  const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
-  if (!blob) return;
-  const name = `music-planet-${($('title').textContent || 'planet').replace(/\.[a-z0-9]+$/i, '').replace(/[^\w]+/g, '-').toLowerCase()}.png`;
-  const file = new File([blob], name, { type: 'image/png' });
-  if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'My Music Planet' }); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
-  }
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});

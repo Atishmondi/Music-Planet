@@ -48,7 +48,6 @@ The demo song, for example, comes back as:
 
 - **Choose a song** of your own, or press **Play** to hear the demo
 - **Fly** low over the surface: <kbd>W</kbd> <kbd>S</kbd> speed, <kbd>A</kbd> <kbd>D</kbd> turn, <kbd>Space</kbd> up, <kbd>Shift</kbd> down, <kbd>F</kbd> or <kbd>Esc</kbd> to land
-- **Save picture** to keep a poster of your planet
 - **Share link** to send a planet anyone can spin in 3D
 
 Your song stays on your computer. The listening happens in your browser, nothing is uploaded, and a shared link carries the planet without the song.
