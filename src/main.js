@@ -52,6 +52,64 @@ function setBusy(b) {
 }
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
+const KIND = { chorus: '#ff6fae', verse: '#7fb2ff', bridge: '#b79bff', intro: '#8a90b0', outro: '#8a90b0', break: '#4fd1c5' };
+function seekTo(t) {
+  if (!data) return;
+  grown = false; // same as the slider
+  audio.currentTime = t;
+  $('time').value = t;
+}
+function clearInsights() { $('marks').replaceChildren(); $('marks').hidden = true; $('heardList').replaceChildren(); $('heard').hidden = true; }
+function showInsights(d) {
+  const dur = d.duration > 0 ? d.duration : audio.duration;
+  const list = (a) => (Array.isArray(a) ? a : []);
+  const secs = list(d.sections).filter((s) => s && s.end > s.start && s.start >= 0);
+  const drops = list(d.drops).filter((t) => t >= 0 && t <= dur);
+  const marks = $('marks');
+  if (secs.length && dur > 0) {
+    const seen = {};
+    for (const s of secs) {
+      const k = KIND[s.kind] ? s.kind : 'break';
+      const n = (seen[k] = (seen[k] || 0) + 1);
+      const name = `${k[0].toUpperCase()}${k.slice(1)} ${n}, ${mmss(s.start)}`;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = k;
+      b.style.cssText = `--c:${KIND[k]};left:${(s.start / dur) * 100}%;width:calc(${((s.end - s.start) / dur) * 100}% - 2px)`;
+      b.title = name;
+      b.setAttribute('aria-label', name);
+      b.onclick = () => seekTo(s.start);
+      marks.append(b);
+    }
+    for (const t of drops) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dropmark';
+      b.style.left = `${(t / dur) * 100}%`;
+      b.textContent = '\u25B2';
+      b.title = `Drop, ${mmss(t)}`;
+      b.setAttribute('aria-label', b.title);
+      b.onclick = () => seekTo(t);
+      marks.append(b);
+    }
+    marks.hidden = false;
+  }
+  const rows = [];
+  if (d.tempo > 0) rows.push(['Tempo', `${Math.round(d.tempo)} BPM`]);
+  if (Array.isArray(d.onsets)) rows.push(['Drum hits', String(d.onsets.length)]);
+  const e = d.character && d.character.energy;
+  if (typeof e === 'number') rows.push(['Energy', e < 0.35 ? 'calm' : e < 0.65 ? 'lively' : 'intense']);
+  if (Array.isArray(d.sections)) rows.push(['Choruses', String(secs.filter((s) => s.kind === 'chorus').length)]);
+  if (Array.isArray(d.drops)) rows.push(['First drop', drops.length ? mmss(Math.min(...drops)) : 'none']);
+  for (const [k, v] of rows) {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = k;
+    dd.textContent = v;
+    $('heardList').append(dt, dd);
+  }
+  $('heard').hidden = !rows.length;
+}
+
 // Read length first so very long files are refused before decoding (which can use lots of memory).
 function probe(src) {
   const a = new Audio();
@@ -78,6 +136,7 @@ async function loadSong(blob, name, autoplay) {
     return;
   }
   setBusy(true);
+  clearInsights();
   audio.pause(); // a bad file must not leave the old song playing with controls disabled
   fresh = true;
   status('Reading your song…');
@@ -104,6 +163,7 @@ async function loadSong(blob, name, autoplay) {
     audio.src = src;
     $('title').textContent = name;
     status('');
+    showInsights(next);
     grown = true;
     setBusy(false);
     if (autoplay) play(); else syncButton();

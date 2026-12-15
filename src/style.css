@@ -15,7 +15,20 @@ button:focus-visible, .button:focus-within { outline: 2px solid #8fb4ff; outline
 .drop { position: fixed; inset: 16px; border: 2px dashed #8fb4ff; border-radius: 16px; display: none; place-items: center; font-size: 24px; background: #03040acc; }
 .dragging .drop { display: grid; }
 .timeline { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
-.timeline input { flex: 1; min-width: 0; accent-color: #8fb4ff; }
+.track { flex: 1; min-width: 0; }
+.timeline input { width: 100%; margin: 0; accent-color: #8fb4ff; }
+.marks { position: relative; height: 14px; margin-top: 4px; }
+.marks[hidden] { display: none; }
+.marks button { position: absolute; top: 3px; height: 8px; padding: 0; border-radius: 4px; background: var(--c); box-shadow: inset 0 0 0 1px #0004; min-width: 3px; }
+.marks button.chorus { top: 1px; height: 12px; box-shadow: 0 0 8px var(--c); }
+.marks button.dropmark { top: -2px; width: 14px; height: 14px; margin-left: -7px; min-width: 0; background: none; box-shadow: none; color: #ffd36e; font-size: 11px; line-height: 14px; text-align: center; z-index: 1; }
+.marks button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; z-index: 2; }
+.heard { margin-top: 14px; padding: 10px 14px; border-radius: 14px; background: #ffffff10; box-shadow: inset 0 0 0 1px #ffffff1a; }
+.heard[hidden] { display: none; }
+.heard h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #9aa2cc; }
+.heard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0; }
+.heard dt { color: #c9cfee; }
+.heard dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 #clock { font-variant-numeric: tabular-nums; font-size: 13px; color: #c9cfee; white-space: nowrap; }
 .statusrow { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; }
 .panel .statusrow { margin: 12px 0 0; }

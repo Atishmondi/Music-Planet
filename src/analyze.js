@@ -1,5 +1,6 @@
 // Song -> planet data. Pure (no browser APIs) so node can test it.
 // Around the planet = time (COLS), equator to pole = low to high notes (BANDS).
+import { findSections, findTempo, findDrops } from './structure.js';
 export const COLS = 1024, BANDS = 32, CITY_COLS = 256, CITY_ROWS = 64;
 const FFT = 1024, HOP = 512;
 
@@ -37,10 +38,10 @@ export function analyze(samples, sampleRate) {
   const duration = samples.length / sampleRate;
   const heights = new Uint8Array(COLS * BANDS), cities = new Uint8Array(CITY_COLS * CITY_ROWS);
   const bass = new Float32Array(frames), drums = new Float32Array(frames);
-  const flat = { cols: COLS, bands: BANDS, cityCols: CITY_COLS, cityRows: CITY_ROWS, heights, cities, bass, drums, frameRate, duration, onsets: [], character: { density: 0, brightness: 0, punch: 0, energy: 0, rough: 0 } };
+  const flat = { cols: COLS, bands: BANDS, cityCols: CITY_COLS, cityRows: CITY_ROWS, heights, cities, bass, drums, frameRate, duration, onsets: [], character: { density: 0, brightness: 0, punch: 0, energy: 0, rough: 0 }, tempo: 0, sections: [], drops: [] };
   let peak = 0;
   for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
-  if (peak < 1e-4) return flat;
+  if (peak < 1e-4) return { ...flat, sections: duration > 0 ? [{ start: 0, end: duration, label: 'A', kind: 'verse', energy: 0 }] : [] };
 
   // Log-spaced band edges in FFT bins, 40 Hz up to 10 kHz (or near Nyquist).
   const fMax = Math.min(10000, sampleRate * 0.45), edges = [];
@@ -53,6 +54,12 @@ export function analyze(samples, sampleRate) {
   let mag = new Float32Array(FFT / 2), prev = new Float32Array(FFT / 2);
   const bandDb = new Float32Array(frames * BANDS), flux = new Float32Array(frames), magSum = new Float32Array(frames);
   let cNum = 0, cDen = 0;
+  // Pitch class (C, C#, ... B) of each FFT bin from 80 Hz to 5 kHz, for chord/melody matching.
+  const chroma = new Float32Array(frames * 12), pcOf = new Int8Array(FFT / 2).fill(-1);
+  for (let k = 1; k < FFT / 2; k++) {
+    const f = k * sampleRate / FFT;
+    if (f >= 80 && f <= 5000) pcOf[k] = ((Math.round(12 * Math.log2(f / 440)) % 12) + 12 + 9) % 12;
+  }
 
   for (let f = 0; f < frames; f++) {
     const off = f * HOP;
@@ -62,6 +69,7 @@ export function analyze(samples, sampleRate) {
     for (let k = 0; k < FFT / 2; k++) {
       const m = Math.hypot(re[k], im[k]);
       mag[k] = m; ms += m; cNum += k * m;
+      if (pcOf[k] >= 0) chroma[f * 12 + pcOf[k]] += m;
       if (m > prev[k]) fl += m - prev[k];
       if (k <= bassBin) bp += m * m;
     }
@@ -175,5 +183,12 @@ export function analyze(samples, sampleRate) {
     }
   }
 
-  return { ...flat, onsets: onsetFrames.map((f) => (f * HOP + FFT / 2) / sampleRate), character: { density, brightness, punch, energy, rough } };
+  const feats = { chroma, bandDb, bands: BANDS, frames, frameRate, duration };
+  const sections = findSections(feats);
+  // A drop only counts where the song moves into a new part; snap it to that part's start.
+  const drops = [...new Set(findDrops(feats).map((t) => sections.find((x) => x.start > 0 && Math.abs(x.start - t) < 4)?.start).filter((t) => t !== undefined))];
+  return {
+    ...flat, onsets: onsetFrames.map((f) => (f * HOP + FFT / 2) / sampleRate), character: { density, brightness, punch, energy, rough },
+    tempo: findTempo(flux, frameRate), sections, drops,
+  };
 }

@@ -31,3 +31,8 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - Tried centre-minus-sides energy (200 Hz-4 kHz) as a "vocals now" signal on 48 of the owner's songs.
 - It is independent of loudness (avg corr 0.02) but failed the sanity check: it was lower in the instrumental intro than in the rest of the song for only 22/48 songs (coin-flip). K-pop centres synth leads, snares and bass too.
 - Owner's rule: ship only if it clearly improves quality. It didn't. Real ML separation (Demucs-style, 100-300 MB model) is the after-Friday option.
+
+## Song structure (Dec 15)
+- src/structure.js: tempo (onset autocorrelation, 30/37 match published BPM), sections (novelty on a self-similarity matrix of chroma+timbre+loudness, then label repeats; loudest repeated = chorus, one bridge max), drops (bass returns hard, snapped to a section start).
+- Checked on the owner's 50 songs: mostly 9-13 sections, 2-3 choruses. Drops land within 4 s of a chorus start only 25% of the time (chance 13%), so chorus naming vs drops is unverified without timestamped references.
+- Planet: drops = landmark peak; chorus ground blooms (flower fields), bridge icy, dance break tropical. UI: section strip under the timeline, "What we heard" card.

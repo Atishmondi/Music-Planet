@@ -69,3 +69,59 @@ test('a very short clip gives finite numbers, not NaN', () => {
   const c = analyze(sine(0.03, 440, 0.5), SR).character;
   for (const [k, v] of Object.entries(c)) assert.ok(Number.isFinite(v), `${k} is ${v}`);
 });
+
+// A song made of named parts, each with its own chords, beat and loudness, so the structure is known.
+function song(parts, sec = 12) {
+  const kinds = {
+    A: { chord: [220, 277, 330], beat: 0.5, hat: false, amp: 0.35 }, // verse-like
+    B: { chord: [294, 370, 440], beat: 0.25, hat: true, amp: 0.7 },  // chorus-like, louder and busier
+    C: { chord: [196, 247, 311], beat: 1.0, hat: false, amp: 0.25 }, // bridge
+  };
+  const out = new Float32Array(parts.length * sec * SR);
+  parts.forEach((p, k) => {
+    const { chord, beat, hat, amp } = kinds[p], o = k * sec * SR;
+    for (let i = 0; i < sec * SR; i++) {
+      const t = i / SR, tb = t % beat;
+      let v = 0;
+      for (const f of chord) v += Math.sin(2 * Math.PI * f * t) / 3;
+      v += Math.sin(2 * Math.PI * 55 * tb * (1 + 4 * Math.exp(-tb * 30))) * Math.exp(-tb * 12);
+      if (hat && (t % 0.125) < 0.02) v += rnd() * 0.4 * Math.exp(-(t % 0.125) * 200);
+      out[o + i] = v * amp;
+    }
+  });
+  return out;
+}
+
+test('finds the parts of a song and labels repeats alike', () => {
+  const d = analyze(song(['A', 'B', 'A', 'B', 'C', 'B']), SR);
+  const starts = d.sections.map((s) => s.start);
+  for (const t of [12, 24, 36, 48, 60]) assert.ok(starts.some((s) => Math.abs(s - t) < 2), `no boundary near ${t}: ${starts.map((s) => s.toFixed(1))}`);
+  const at = (t) => d.sections.find((s) => s.start <= t && t < s.end);
+  assert.equal(at(6).label, at(30).label, 'both A parts share a label');
+  assert.equal(at(18).label, at(42).label, 'B parts share a label');
+  assert.equal(at(18).label, at(66).label, 'last B too');
+  assert.notEqual(at(6).label, at(18).label);
+  assert.notEqual(at(54).label, at(18).label, 'bridge differs from chorus');
+  assert.equal(at(18).kind, 'chorus', 'the loud repeated part is the chorus');
+  assert.equal(at(54).kind, 'bridge');
+});
+
+test('finds the tempo of a steady beat', () => {
+  const d = analyze(clicks(20, 0.5), SR);
+  assert.ok(Math.abs(d.tempo - 120) < 3, `tempo ${d.tempo}`);
+});
+
+test('finds a drop after a build-up', () => {
+  // 10 s quiet pad, 6 s rising high hiss (a riser, thin like real ones), then a loud beat from 16 s.
+  const s = new Float32Array(30 * SR);
+  let last = 0;
+  for (let i = 0; i < s.length; i++) {
+    const t = i / SR;
+    s[i] = 0.1 * Math.sin(2 * Math.PI * 220 * t);
+    if (t >= 10 && t < 16) { const w = rnd(); s[i] += (w - last) * 0.25 * ((t - 10) / 6) ** 2; last = w; }
+    if (t >= 16) { const tb = t % 0.5; s[i] += 0.8 * Math.sin(2 * Math.PI * 50 * tb * (1 + 4 * Math.exp(-tb * 30))) * Math.exp(-tb * 10); }
+  }
+  const d = analyze(s, SR);
+  assert.ok(d.drops.some((t) => Math.abs(t - 16) < 1.5), `drops ${d.drops}`);
+  assert.ok(d.drops.length <= 2, `too many drops ${d.drops}`);
+});

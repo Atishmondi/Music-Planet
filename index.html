@@ -16,10 +16,17 @@
       <button id="save" class="button" title="Save or share a picture of your planet">Save picture</button>
     </div>
     <div class="timeline">
-      <input id="time" type="range" min="0" max="1" step="0.1" value="0" aria-label="Song position" disabled />
+      <div class="track">
+        <input id="time" type="range" min="0" max="1" step="0.1" value="0" aria-label="Song position" disabled />
+        <div id="marks" class="marks" role="group" aria-label="Song sections" hidden></div>
+      </div>
       <span id="clock" aria-hidden="true">0:00 / 0:00</span>
     </div>
     <p id="title" class="title"></p>
+    <section id="heard" class="heard" aria-label="What we heard" hidden>
+      <h2>What we heard</h2>
+      <dl id="heardList"></dl>
+    </section>
     <p class="statusrow"><span id="spin" class="spin" hidden aria-hidden="true"></span><span id="status" role="status" aria-live="polite"></span></p>
   </div>
   <p class="hint">Drag to spin · scroll to zoom · your song never leaves your computer</p>

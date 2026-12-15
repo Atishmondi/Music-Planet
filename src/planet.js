@@ -26,7 +26,7 @@ float fbm(vec3 p) { return 0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03) + 0.125 * v
 
 // One terrain function shared by the ground, buildings and trees, so things sit exactly on the surface.
 const terrain = /* glsl */ `
-uniform sampler2D uHeight; uniform float uProgress, uAmp, uRough;
+uniform sampler2D uHeight, uSect; uniform float uProgress, uAmp, uRough;
 const float SEA = 0.18;
 float revealAt(float u) {
   float r = uProgress >= 1.0 ? 1.0 : 1.0 - smoothstep(uProgress - 0.04, uProgress, u);
@@ -69,6 +69,9 @@ float terrainH(vec3 p, vec2 uv, float reveal) {
   float land = smoothstep(0.24, 0.36, h); // flat band near the sea stays beach
   h += land * fbm(p * 8.0) * 0.18;                              // rounded toy lumps, only upward so no holes
   h += (smoothstep(0.02, 0.2, peak) * 0.8 + smoothstep(0.5, 0.9, song) * 0.25) * pow(fbm(p * 4.0 + 3.0), 1.3) * (1.0 + 0.6 * uRough); // mountain ranges at standout moments
+  // Drops become landmark peaks: one tall mountain where the drop lands, mid-latitude.
+  float drop = texture2D(uSect, vec2(look.x, 0.5)).g * reveal;
+  h += drop * exp(-pow((uv.y - 0.55) / 0.09, 2.0)) * (0.45 + 0.25 * fbm(p * 6.0));
   return clamp(h, 0.0, 1.0);
 }
 float radiusAt(float h) { return 1.0 + max(h, SEA) * uAmp; }
@@ -89,7 +92,7 @@ void main() {
 }`;
 
 const groundFS = /* glsl */ `
-uniform float uTime; uniform sampler2D uCity;
+uniform float uTime; uniform sampler2D uCity, uSect;
 uniform vec3 uSun, cDeep, cShallow, cSand, cGrass, cForest, cRock, cSnow, cShade;
 varying float vH, vReveal; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
 const float SEA = 0.18;
@@ -110,6 +113,15 @@ void main() {
   else if (vH < 0.55) col = mix(cGrass, cForest, smoothstep(0.5, 0.62, fbm(vObj * 6.0)));
   else if (vH < 0.8) col = cRock;
   else col = cSnow;
+  // Each part of the song gets its own ground: choruses bloom, the bridge is icy, dance breaks are tropical.
+  float kind = texture2D(uSect, vec2(fract(atan(vObj.z, -vObj.x) / 6.2831853), 0.5)).r * 255.0 / 40.0;
+  if (!sea && vH >= 0.215 && vH < 0.55) {
+    float chorus = 1.0 - min(abs(kind - 1.0), 1.0), bridge = 1.0 - min(abs(kind - 2.0), 1.0), brk = 1.0 - min(abs(kind - 3.0), 1.0);
+    col = mix(col, vec3(0.45, 0.9, 0.3), chorus * 0.6);
+    col = mix(col, vec3(1.0, 0.62, 0.8), chorus * step(0.62, fbm(vObj * 30.0)) * 0.9); // flower fields
+    col = mix(col, vec3(0.72, 0.9, 0.98), bridge * 0.75);
+    col = mix(col, vec3(0.2, 0.85, 0.7), brk * 0.55);
+  }
   if (!sea && vH < 0.85 && slope > 0.3 && vH > 0.24) col = mix(col, cRock, 0.8);
   // City ground: light paving under the buildings.
   if (!sea) col = mix(col, vec3(0.92, 0.9, 0.95), smoothstep(0.1, 0.35, texture2D(uCity, vec2(fract(atan(vObj.z, -vObj.x) / 6.2831853), vUv.y)).r) * vReveal * 0.8);
@@ -194,9 +206,13 @@ export function createPlanet() {
   const cityTex = new THREE.DataTexture(new Uint8Array(CITY_COLS * CITY_ROWS), CITY_COLS, CITY_ROWS, THREE.RedFormat);
   cityTex.wrapS = THREE.RepeatWrapping;
   cityTex.magFilter = cityTex.minFilter = THREE.LinearFilter;
+  // Song structure along the lap: R = part kind (verse, chorus, bridge, break...), G = drop landmark.
+  const sectTex = new THREE.DataTexture(new Uint8Array(COLS * 4), COLS, 1, THREE.RGBAFormat);
+  sectTex.wrapS = THREE.RepeatWrapping;
+  sectTex.magFilter = sectTex.minFilter = THREE.NearestFilter; // kinds are categories: never blend them
   const look = LOOKS.natural;
   const uniforms = {
-    uHeight: { value: heightTex }, uCity: { value: cityTex },
+    uHeight: { value: heightTex }, uCity: { value: cityTex }, uSect: { value: sectTex },
     uProgress: { value: 1 }, uAmp: { value: 0.15 }, uRough: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uCityGlow: { value: 0.6 },
     uSun: { value: new THREE.Vector3(0.75, 0.6, 0.55).normalize() },
   };
@@ -278,6 +294,17 @@ export function createPlanet() {
       for (let c = 0; c < COLS; c++) for (let b = 0; b < BANDS; b++) img[b * COLS + c] = d.heights[c * BANDS + b];
       heightTex.needsUpdate = true;
       cityTex.image.data.set(d.cities); cityTex.needsUpdate = true;
+      const KIND = { verse: 0, chorus: 1, bridge: 2, break: 3, intro: 4, outro: 4 }, st = sectTex.image.data;
+      st.fill(0);
+      const dur = d.duration || 1;
+      for (let c = 0; c < COLS; c++) {
+        const t = (c + 0.5) / COLS * dur, sct = (d.sections || []).find((x) => t >= x.start && t < x.end);
+        st[c * 4] = (sct ? KIND[sct.kind] ?? 0 : 0) * 40;
+        let g = 0;
+        for (const dt of d.drops || []) g = Math.max(g, Math.exp(-(((t - dt) / Math.max(1.2, dur * 0.008)) ** 2)));
+        st[c * 4 + 1] = Math.round(g * 255);
+      }
+      sectTex.needsUpdate = true;
       uniforms.uRough.value = d.character.rough;
       uniforms.uAmp.value = 0.15 + 0.08 * d.character.rough;
       uniforms.uCityGlow.value = 0.3 + 0.7 * d.character.density;
