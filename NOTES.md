@@ -46,3 +46,8 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - Caveat: the first repeated line is often the pre-chorus, so this checks "in the repeated part", not the exact chorus start.
 - Tried and dropped (Dec 15): labelling repeats by moment-by-moment similarity along the best-aligned diagonal of the self-similarity matrix (time-lag repetition, as in Goto's RefraiD) instead of each part's average sound. Recall 49% -> 51-52%, but chorus precision fell from 81% to 70-73% at cutoffs 0.4-0.6 (81% only at 0.7, with no recall gain). Not shipped.
 - The recall ceiling is low with this reference: songs have 3-6 repeated lyric blocks (pre-chorus, hook, post-chorus), and one chorus label can't hit them all. Typical miss: the last chorus gets labelled "break" (KISS N TELL 117-149 s).
+
+## Quiet stretches no longer turn a whole song into mountains (Dec 15)
+- Owner's UNFORGIVEN MV rip grew pole-to-pole snowy walls. Cause: heights are scaled per band from the 10th percentile up. In MV rips (and files with extra non-music, like Lemon Tang, 38 s longer than the release) the quietest 10% is near-silence, so all the music mapped high.
+- Fix: the low anchor ignores anything more than 15 dB below the band's median (like broadcast loudness gating). Median height after smoothing: UNFORGIVEN 0.45 -> 0.34, Lemon Tang 0.41 -> 0.34; normal songs move only 0.01-0.04 (0.27-0.36 before). Tempo and chorus checks unchanged.
+- Tried and dropped: pinning every song's median to one height (made all songs' middles the same, losing a real difference between dynamic and constantly loud songs); a 10 dB gate (lowered normal songs about 0.07).

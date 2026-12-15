@@ -126,11 +126,15 @@ export function analyze(samples, sampleRate) {
       col[c * BANDS + b] = s / (f1 - f0);
     }
   }
-  const gLo = pct(col, 0.1), gHi = pct(col, 0.98);
+  // The low end ignores anything far below the song's typical level (median), so long quiet stretches
+  // (MV intros, skits, fades) can't stretch the scale and push all the music up into one snowy block.
+  const GATE = 15; // dB below the median, like broadcast loudness gating: quiet non-music parts are left out
+  const low = (a) => Math.max(pct(a, 0.1), pct(a, 0.5) - GATE);
+  const gLo = low(col), gHi = pct(col, 0.98);
   const h = new Float32Array(COLS * BANDS), band = new Float32Array(COLS);
   for (let b = 0; b < BANDS; b++) {
     for (let c = 0; c < COLS; c++) band[c] = col[c * BANDS + b];
-    const bLo = pct(band, 0.1), bHi = pct(band, 0.98);
+    const bLo = low(band), bHi = pct(band, 0.98);
     for (let c = 0; c < COLS; c++) {
       const v = band[c];
       h[c * BANDS + b] = 0.65 * clamp01((v - bLo) / Math.max(bHi - bLo, 12)) + 0.35 * clamp01((v - gLo) / Math.max(gHi - gLo, 12));
