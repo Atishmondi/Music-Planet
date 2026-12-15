@@ -73,3 +73,8 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - Test: 44 files with known release length (lyrics database); 9 have 5-88 s extra. Trim leading/trailing seconds more than N dB below the median (3 s hold). Script: local/bench/trim.mjs.
 - N = 6/8/10/12/15 dB: extras missed by 25-29 s on average; clean files wrongly lose 4-11 s (real fade-ins/outs). UNFORGIVEN: 0-38 s cut of 77.
 - MV extras are often loud (dialogue, effects, other music) and can sit mid-song (UNFORGIVEN interlude about 80-100 s), so edge trimming can't fix them. Practical answer: use release audio, not MV rips.
+
+## Beat-snapped section edges: tried, not shipped (Dec 16)
+- New measure in local/bench/chorus.mjs: chorus marks within 4 s of a repeated lyric block start, how far off. Baseline: median 1.15 s, 10 of 23 within 1 s.
+- Beat grid from the tempo (phase where flux lines up best), edges moved to the nearest beat / 2 beats / bar (bar phase = least total movement): median 1.23 / 1.16 / 1.16 s, within 1 s 9 / 10 / 11. No real gain; choruses caught and accuracy unchanged.
+- Why: signed errors run from -3.2 to +4.0 s with no consistent lag, so edges are off by beats to a bar, not by sub-beat rounding. Lyric times mark the vocal entry, not always the downbeat. Better edges need better change detection (finer novelty, or a bar-level kernel), not snapping.
