@@ -128,9 +128,16 @@ void main() {
   else if (vH < 0.8) col = cRock;
   else col = cSnow;
   // Each part of the song gets its own ground: choruses bloom, the bridge is icy, dance breaks are tropical.
-  float kind = texture2D(uSect, vec2(fract(atan(vObj.z, -vObj.x) / 6.2831853), 0.5)).r * 255.0 / 40.0;
+  // Same wobble as the terrain lookup, so parts follow the land's shapes instead of straight pole-to-pole stripes,
+  // and three samples so neighbouring parts fade into each other.
+  float su = vUv.x + (fbm(vObj * 1.2 + 7.0) - 0.5) * 0.14 + (fbm(vObj * 5.0) - 0.5) * 0.04;
+  vec3 kw = vec3(0.0);
+  for (int i = -1; i <= 1; i++) {
+    float k = texture2D(uSect, vec2(su + float(i) * 0.008, 0.5)).r * 255.0 / 40.0;
+    kw += vec3(1.0 - min(abs(k - 1.0), 1.0), 1.0 - min(abs(k - 2.0), 1.0), 1.0 - min(abs(k - 3.0), 1.0)) / 3.0;
+  }
   if (!sea && vH >= 0.215 && vH < 0.55) {
-    float chorus = 1.0 - min(abs(kind - 1.0), 1.0), bridge = 1.0 - min(abs(kind - 2.0), 1.0), brk = 1.0 - min(abs(kind - 3.0), 1.0);
+    float chorus = kw.x, bridge = kw.y, brk = kw.z;
     col = mix(col, cBloom, chorus * 0.6);
     col = mix(col, cFlower, chorus * step(0.62, fbm(vObj * 30.0)) * 0.9); // flower fields
     col = mix(col, cIce, bridge * 0.75);
