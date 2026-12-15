@@ -61,3 +61,10 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - UNFORGIVEN MV rip scores energy 0.00; published (Tunebat/Spotify) is 88. The file is 4:19, the release 3:02. Its loud parts are as loud as normal songs (p90 -3.7 dBFS), but half the file is 10-14 dB quieter (whistle intro, breakdowns, MV extras).
 - Variants tested on 30 refs (rho vs published energy) plus UNFORGIVEN: current 0.72 / 0.00; 15 dB gate 0.66 / 0.12; loudest 70% 0.66 / 0.31; drum-active 10 s parts only 0.72 / 0.00; rough blend 0.83 / 0.22; upper half 0.57 / 0.00; share near peak 0.67 / 0.20. In every case UNFORGIVEN stays below all 30 refs. None shipped.
 - The reference set can't judge calm vs intense: only 1 of 30 songs is below 60 energy. Needs calm K-pop (ballads, R&B) with published energy before energy maths can be improved honestly.
+
+## Energy now includes onset rate and brightness (Dec 15)
+- Calm reference set: 20 calm K-pop songs with Tunebat energy 12-53 (local/bench/calm_ref.csv); the owner added 14 of them (file to title map: calm_files.tsv; 5 have 6-30 s of MV extras).
+- On 44 songs (14 calm, 30 intense): old energy rank corr 0.83, calm scored below intense 90%. Blend 0.55 loudness-steadiness + 0.3 onset density + 0.15 brightness (the existing terrain "rough" score, defined before the calm songs were added): 0.93 and 97%. This matches how published energy is defined (loudness, dynamics, timbre, onset rate).
+- UI words: intense songs called "laid-back" 4/29 -> 0/29; calm songs called "laid-back" 9/15 -> 12/15.
+- energy is now that blend; rough = energy, so terrain is unchanged. Tempo (32 exact, 0 half/double) and chorus checks unchanged.
+- Still wrong: UNFORGIVEN MV rip 0.22 ("laid-back", published 88). Its file has 77 s of MV extras and very dynamic audio. Next: detect MV extras.
