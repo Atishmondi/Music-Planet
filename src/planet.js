@@ -12,7 +12,7 @@ export const LOOKS = {
   },
 };
 const ROOFS = [[1, 0.35, 0.35], [0.25, 0.55, 1], [1, 0.75, 0.2], [0.6, 0.35, 0.95], [0.2, 0.75, 0.6]];
-const MAX_BUILDINGS = 1200, TREES = 900;
+const MAX_BUILDINGS = 450, TREES = 900;
 
 const noise = /* glsl */ `
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -52,7 +52,7 @@ float terrainH(vec3 p, vec2 uv, float reveal) {
   h = max(h, smoothstep(0.53, 0.62, fbm(p * 4.0 + 11.0)) * 0.3 * reveal); // small sandy islands in every sea
   float land = smoothstep(0.24, 0.36, h); // flat band near the sea stays beach
   h += land * (fbm(p * 8.0) - 0.4) * 0.4;                       // rounded toy lumps everywhere on land
-  h += smoothstep(0.4, 0.75, song) * pow(fbm(p * 5.0 + 3.0), 2.0) * (0.35 + 0.35 * uRough); // chunky mountains
+  h += smoothstep(0.2, 0.6, song) * pow(fbm(p * 4.0 + 3.0), 1.3) * (1.1 + 0.6 * uRough); // chunky mountain ranges
   return clamp(h, 0.0, 1.0);
 }
 float radiusAt(float h) { return 1.0 + max(h, SEA) * uAmp; }
@@ -109,7 +109,7 @@ void main() {
 
 // Buildings and trees: one instanced shape each, placed on the terrain in the shader.
 const SHOW = {
-  building: 'step(SEA + 0.02, h) * step(h, 0.85)',
+  building: 'step(SEA + 0.02, h) * step(h, 0.45)',
   tree: 'step(0.27, h) * step(h, 0.53) * step(0.47, fbm(d * 6.0))',
   palm: 'step(SEA + 0.01, h) * step(h, 0.235)',
 };
@@ -263,13 +263,13 @@ export function createPlanet() {
       heightTex.needsUpdate = true;
       cityTex.image.data.set(d.cities); cityTex.needsUpdate = true;
       uniforms.uRough.value = d.character.rough;
-      uniforms.uAmp.value = 0.13 + 0.06 * d.character.rough;
+      uniforms.uAmp.value = 0.15 + 0.08 * d.character.rough;
       uniforms.uCityGlow.value = 0.3 + 0.7 * d.character.density;
 
       // Buildings on the strongest drum hits only, spread over the whole song (busy songs hit the cap).
       const r = seeded(5);
       const cells = [];
-      for (let i = 0; i < d.cities.length; i++) if (d.cities[i] > 90) cells.push(i);
+      for (let i = 0; i < d.cities.length; i++) if (d.cities[i] > 140) cells.push(i);
       for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
       let n = 0;
       for (const i of cells) {

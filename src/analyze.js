@@ -99,6 +99,7 @@ export function analyze(samples, sampleRate) {
   // Energy: loud and squashed (few quiet moments). Ranks 36 K-pop songs like their published energy (rho 0.66).
   const W = Math.round(sampleRate * 0.05), rms = [];
   for (let i = 0; i + W <= samples.length; i += W) { let e = 0; for (let j = i; j < i + W; j++) e += samples[j] * samples[j]; rms.push(Math.sqrt(e / W)); }
+  if (!rms.length) rms.push(0); // clip shorter than one 50 ms window
   // Relative to the song's own loud moments, so a quietly recorded file is not marked calm.
   const loudDb = 20 * Math.log10(rms.reduce((x, y) => x + y, 0) / rms.length / (pct(rms, 0.99) + 1e-9) + 1e-9);
   const swingDb = 20 * Math.log10((pct(rms, 0.9) + 1e-9) / (pct(rms, 0.3) + 1e-9));
@@ -129,7 +130,8 @@ export function analyze(samples, sampleRate) {
   }
   // Smooth over ~1-2 s so song sections become mountain ranges, not one ridge per beat.
   // Soft songs get smoother, wider hills.
-  const r = Math.max(1, Math.round((0.6 + (1 - rough) * 1.2) / (duration / COLS)));
+  // Capped at a quarter lap: a very short clip would otherwise ask for a huge radius and hang.
+  const r = Math.min(COLS / 4, Math.max(1, Math.round((0.6 + (1 - rough) * 1.2) / (duration / COLS))));
   let sm = h;
   for (let pass = 0; pass < 2; pass++) {
     const out = new Float32Array(h.length);

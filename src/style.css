@@ -14,3 +14,14 @@ button:focus-visible, .button:focus-within { outline: 2px solid #8fb4ff; outline
 .hint { position: fixed; bottom: 16px; width: 100%; text-align: center; margin: 0; color: #9aa2cc; font-size: 13px; }
 .drop { position: fixed; inset: 16px; border: 2px dashed #8fb4ff; border-radius: 16px; display: none; place-items: center; font-size: 24px; background: #03040acc; }
 .dragging .drop { display: grid; }
+.timeline { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.timeline input { flex: 1; min-width: 0; accent-color: #8fb4ff; }
+#clock { font-variant-numeric: tabular-nums; font-size: 13px; color: #c9cfee; white-space: nowrap; }
+.statusrow { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; }
+.panel .statusrow { margin: 12px 0 0; }
+.panel .statusrow:has(#status:empty):has(#spin[hidden]) { display: none; }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #ffffff44; border-top-color: #8fb4ff; animation: turn .8s linear infinite; }
+.spin[hidden] { display: none; }
+@keyframes turn { to { transform: rotate(360deg); } }
+button:disabled, .button.disabled { opacity: .5; cursor: default; pointer-events: none; transform: none; }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } button, .button { transition: none; } }

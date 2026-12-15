@@ -64,3 +64,8 @@ test('the demo song grows a varied planet with cities', async () => {
   assert.ok(colMean(d, at(62), at(72)) > colMean(d, at(48), at(54)) + 20);
 });
 
+
+test('a very short clip gives finite numbers, not NaN', () => {
+  const c = analyze(sine(0.03, 440, 0.5), SR).character;
+  for (const [k, v] of Object.entries(c)) assert.ok(Number.isFinite(v), `${k} is ${v}`);
+});
