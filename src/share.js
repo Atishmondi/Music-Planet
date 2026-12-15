@@ -78,7 +78,7 @@ export async function decodePlanet(code) {
     const c = m.c || {};
     return {
       title: typeof m.t === 'string' ? m.t.slice(0, 120) : '',
-      look: ['natural', 'neon', 'candy'].includes(m.l) ? m.l : 'natural',
+      look: ['natural', 'neon', 'candy', 'persona', 'sekiro', 'wuwa', 'fortnite'].includes(m.l) ? m.l : 'natural',
       data: {
         heights, cities, duration, sections,
         drops: (Array.isArray(m.dr) ? m.dr : []).slice(0, 8).map((t) => num(t, 0, duration)),

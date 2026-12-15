@@ -24,10 +24,35 @@ export const LOOKS = {
     shade: [0.78, 0.58, 0.92], sky: [1, 0.72, 0.9], rim: [1, 0.85, 0.95], cloud: [1, 0.96, 1],
     bloom: [0.86, 0.7, 1], flower: [1, 1, 1], ice: [0.78, 0.85, 1], tropic: [1, 0.78, 0.55], leafMix: 0.8, night: 0,
   },
+  persona: { // Persona 3: midnight blues, cyan glow, white, and the Dark Hour's sickly green moonlight
+    deep: [0.02, 0.04, 0.18], shallow: [0.04, 0.22, 0.6], lagoon: [0.3, 0.85, 1], sand: [0.9, 0.96, 1], grass: [0.14, 0.5, 0.78], forest: [0.07, 0.28, 0.6],
+    rock: [0.18, 0.22, 0.45], snow: [1, 1, 1], leaf: [0.35, 0.8, 1], trunk: [0.9, 0.95, 1], window: [0.75, 1, 0.55],
+    shade: [0.04, 0.08, 0.32], sky: [0.2, 0.6, 1], rim: [0.45, 0.9, 1], cloud: [0.85, 0.95, 1],
+    bloom: [0.5, 0.85, 1], flower: [1, 1, 1], ice: [0.75, 0.95, 1], tropic: [0.1, 0.7, 0.8], leafMix: 0.9, night: 0.45,
+  },
+  sekiro: {
+    deep: [0.06, 0.1, 0.12], shallow: [0.18, 0.3, 0.3], lagoon: [0.4, 0.5, 0.45], sand: [0.72, 0.62, 0.45], grass: [0.45, 0.42, 0.25], forest: [0.25, 0.28, 0.18],
+    rock: [0.35, 0.32, 0.3], snow: [0.92, 0.9, 0.85], leaf: [0.75, 0.15, 0.08], trunk: [0.2, 0.14, 0.1], window: [1, 0.65, 0.25],
+    shade: [0.25, 0.22, 0.25], sky: [0.85, 0.7, 0.5], rim: [1, 0.75, 0.45], cloud: [0.92, 0.88, 0.8],
+    bloom: [0.85, 0.35, 0.15], flower: [0.95, 0.85, 0.6], ice: [0.75, 0.8, 0.82], tropic: [0.55, 0.45, 0.2], leafMix: 0.7, night: 0.15,
+  },
+  wuwa: {
+    deep: [0.08, 0.3, 0.55], shallow: [0.3, 0.7, 0.85], lagoon: [0.7, 0.95, 0.98], sand: [0.96, 0.94, 0.88], grass: [0.55, 0.8, 0.65], forest: [0.3, 0.6, 0.55],
+    rock: [0.7, 0.75, 0.82], snow: [1, 1, 1], leaf: [0.6, 0.9, 0.85], trunk: [0.9, 0.92, 0.95], window: [0.6, 0.95, 1],
+    shade: [0.45, 0.55, 0.75], sky: [0.7, 0.88, 1], rim: [0.8, 0.95, 1], cloud: [1, 1, 1],
+    bloom: [0.85, 0.92, 1], flower: [1, 0.85, 0.55], ice: [0.85, 0.95, 1], tropic: [0.4, 0.85, 0.8], leafMix: 0.5, night: 0,
+  },
+  fortnite: {
+    deep: [0, 0.22, 0.8], shallow: [0, 0.65, 1], lagoon: [0.3, 0.95, 1], sand: [1, 0.82, 0.3], grass: [0.35, 0.85, 0.12], forest: [0.08, 0.55, 0.2],
+    rock: [0.55, 0.42, 0.8], snow: [1, 1, 1], leaf: [0.25, 0.9, 0.2], trunk: [0.5, 0.3, 0.15], window: [1, 0.85, 0.3],
+    shade: [0.4, 0.25, 0.85], sky: [0.55, 0.4, 1], rim: [0.75, 0.4, 1], cloud: [1, 1, 1],
+    bloom: [1, 0.5, 0.85], flower: [1, 0.9, 0.2], ice: [0.6, 0.9, 1], tropic: [0.1, 0.9, 0.75], leafMix: 0.3, night: 0,
+  },
 };
 const ROOFS = [[1, 0.35, 0.35], [0.25, 0.55, 1], [1, 0.75, 0.2], [0.6, 0.35, 0.95], [0.2, 0.75, 0.6]];
 const MAX_BUILDINGS = 450, TREES = 900;
 
+const BLOCKS = '16.0', STEP = '0.05'; // blocky land: cells per half cube face, and terrace height
 const noise = /* glsl */ `
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
@@ -56,7 +81,12 @@ vec2 dirToUv(vec3 d) {
   if (phi < 0.0) phi += 6.2831853;
   return vec2(phi / 6.2831853, 1.0 - acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
 }
+const float BLOCKS = ${BLOCKS}, STEP = ${STEP};
 float terrainH(vec3 p, vec2 uv, float reveal) {
+  // Snap to a cube-sphere grid so every cell gets one flat height: block columns, not smooth hills.
+  vec3 c = p / max(max(abs(p.x), abs(p.y)), abs(p.z));
+  p = normalize(floor(c * BLOCKS + 0.5) / BLOCKS);
+  uv = dirToUv(p);
   float lat = abs(uv.y * 2.0 - 1.0);
   float pole = 1.0 - smoothstep(0.5, 0.78, lat); // time has no meaning at the poles, keep them calm
   // South = bass, north = highs. Noise wobbles the lookup so land forms continents.
@@ -87,6 +117,7 @@ float terrainH(vec3 p, vec2 uv, float reveal) {
   // Drops become landmark peaks: one tall mountain where the drop lands, mid-latitude.
   float drop = texture2D(uSect, vec2(look.x, 0.5)).g * reveal;
   h += drop * exp(-pow((uv.y - 0.55) / 0.09, 2.0)) * (0.45 + 0.25 * fbm(p * 6.0));
+  if (h > SEA) h = SEA + 0.01 + floor((h - SEA) / STEP) * STEP; // terraces; +0.01 keeps the lowest step above water
   return clamp(h, 0.0, 1.0);
 }
 float radiusAt(float h) { return 1.0 + max(h, SEA) * uAmp; }
@@ -108,7 +139,7 @@ void main() {
 
 const groundFS = /* glsl */ `
 uniform float uTime; uniform sampler2D uCity, uSect;
-uniform vec3 uSun, cDeep, cShallow, cLagoon, cSand, cGrass, cForest, cRock, cSnow, cShade, cRim, cBloom, cFlower, cIce, cTropic;
+uniform vec3 uSun, cSky, cTrunk, cDeep, cShallow, cLagoon, cSand, cGrass, cForest, cRock, cSnow, cShade, cRim, cBloom, cFlower, cIce, cTropic;
 varying float vH, vReveal; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
 const float SEA = 0.18;
 ${noise}
@@ -144,16 +175,36 @@ void main() {
     col = mix(col, cIce, bridge * 0.75);
     col = mix(col, cTropic, brk * 0.55);
   }
-  if (!sea && vH < 0.85 && slope > 0.3 && vH > 0.24) col = mix(col, cRock, 0.8);
+  // Voxel look: grass blocks get dirt sides with a green lip, cliffs stay stone.
+  float wall = step(0.35, slope) * (sea ? 0.0 : 1.0);
+  float t = fract((vH - SEA - 0.01) / ${STEP}); // 0 at the bottom of a terrace step, 1 at its top
+  vec3 dirt = mix(vec3(0.47, 0.32, 0.19), cTrunk, 0.3);
+  if (wall > 0.5 && vH < 0.6) col = (t > 0.72 || t < 0.03) ? col : dirt;
+  else if (wall > 0.5 && vH < 0.85) col = mix(col, cRock, 0.8);
   // City ground: light paving under the buildings.
   if (!sea) col = mix(col, vec3(0.92, 0.9, 0.95), smoothstep(0.1, 0.35, texture2D(uCity, vec2(fract(atan(vObj.z, -vObj.x) / 6.2831853), vUv.y)).r) * vReveal * 0.8);
 
-  // Toy plastic shading: punchy light, coloured shadow, glossy highlight, rim.
+  // Pixel texture: 8x8 grain per block face, plus dark outlines around each block top.
+  vec3 cb = vObj / max(max(abs(vObj.x), abs(vObj.y)), abs(vObj.z));
+  col *= 0.86 + 0.26 * hash(floor(cb * ${BLOCKS} * 8.0 + 0.5));
+  vec3 f = abs(fract(cb * ${BLOCKS} + 0.5) - 0.5);
+  col *= 1.0 - 0.3 * step(0.465, max(f.x, max(f.y, f.z))) * (1.0 - wall) * (sea ? 0.4 : 1.0);
+  // Realistic-ish light: sun with a soft terminator, sky/bounce ambient, shaded block walls, water fresnel, atmospheric haze.
   float d = dot(n, uSun);
-  vec3 lit = mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d));
+  float day = smoothstep(-0.08, 0.3, dot(up, uSun)); // planet-scale day and night
+  float hemi = dot(n, up) * 0.5 + 0.5;
+  vec3 amb = mix(cShade * 0.55, cSky * 0.6, hemi) * (0.5 + 0.4 * day);
+  float ao = sea ? 1.0 : 1.0 - 0.45 * smoothstep(0.2, 0.9, slope); // block walls sit in their own shade
+  vec3 lit = col * (amb * ao + vec3(1.0, 0.95, 0.86) * max(d, 0.0) * day * 0.95);
   vec3 H = normalize(uSun + V);
-  lit += pow(max(dot(n, H), 0.0), sea ? 120.0 : 24.0) * (sea ? 1.0 : 0.3) * smoothstep(0.0, 0.2, d);
-  lit += cRim * smoothstep(0.65, 0.98, 1.0 - max(dot(up, V), 0.0)) * 0.35;
+  float fres = pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  if (sea) {
+    lit = mix(lit, cSky * (0.35 + 0.65 * day), 0.08 + 0.6 * fres); // the sea mirrors the sky at grazing angles
+    lit += pow(max(dot(n, H), 0.0), 220.0) * 1.6 * day;          // tight sun glint
+  } else lit += pow(max(dot(n, H), 0.0), 18.0) * 0.06 * day;    // matte ground, faint sheen
+  float limb = pow(1.0 - max(dot(up, V), 0.0), 2.5);
+  lit = mix(lit, cSky * (0.25 + 0.75 * day), limb * 0.5); // haze thickens toward the edge
+  lit += cRim * smoothstep(0.7, 0.98, 1.0 - max(dot(up, V), 0.0)) * 0.18 * day;
   gl_FragColor = vec4(lit, 1.0);
 }`;
 
@@ -186,18 +237,21 @@ void main() {
 }`;
 
 const propFS = (kind, trunkTop = 0) => /* glsl */ `
-uniform vec3 uSun, cShade, cWindow, cTrunk, cLeaf; uniform float uFlash, uCityGlow, uLeafMix, uNight;
+uniform vec3 uSun, cShade, cSky, cWindow, cTrunk, cLeaf; uniform float uFlash, uCityGlow, uLeafMix, uNight;
 varying vec3 vN, vCol, vLocal, vW, vUpW; varying float vFresh;
 void main() {
   vec3 n = normalize(vN), V = normalize(cameraPosition - vW);
-  ${kind !== 'building' ? '// Foliage: bend normals toward the sky so each clump lights as one soft mass, not dark crumbs from orbit.\n  n = normalize(n + normalize(vUpW) * 2.0);' : ''}
+  ${kind === 'palm' ? '// Foliage: bend normals toward the sky so each clump lights as one soft mass, not dark crumbs from orbit.\n  n = normalize(n + normalize(vUpW) * 2.0);' : ''}
   ${kind !== 'building'
     ? `vec3 col = vLocal.y < ${trunkTop.toFixed(2)} ? cTrunk : mix(vCol, cLeaf * (0.6 + 0.6 * vCol.g), uLeafMix);`
     : 'bool roof = vLocal.y > 0.99; vec3 col = roof ? vCol : vec3(1.0, 0.96, 0.9);'}
   float d = dot(n, uSun);
-  // Foliage gets a soft, light shadow side: small puffs otherwise read as black rings from orbit.
-  vec3 lit = ${kind !== 'building' ? 'mix(col * mix(cShade, vec3(1.0), 0.35) * 0.8, col, smoothstep(-0.6, 0.4, d))' : 'mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d))'};
-  lit += pow(max(dot(n, normalize(uSun + V)), 0.0), 30.0) * 0.35 * step(0.0, d);
+  float day = smoothstep(-0.08, 0.3, dot(normalize(vUpW), uSun));
+  vec3 amb = mix(cShade * 0.55, cSky * 0.6, dot(n, normalize(vUpW)) * 0.5 + 0.5) * (0.55 + 0.4 * day);
+  // Foliage wraps light softly so small puffs don't read as black rings from orbit.
+  float diff = ${kind === 'palm' ? 'smoothstep(-0.4, 0.6, d)' : 'max(d, 0.0)'} * day;
+  vec3 lit = col * (amb + vec3(1.0, 0.95, 0.86) * diff * 0.9);
+  lit += pow(max(dot(n, normalize(uSun + V)), 0.0), 30.0) * ${kind !== 'building' ? '0.04' : '0.15'} * step(0.0, d) * day;
   ${kind !== 'building' ? '' : `
   // Windows: a grid on the walls, lit at night and when the song passes.
   vec2 w = abs(vLocal.x) > 0.49 ? vLocal.zy : vLocal.xy;
@@ -258,9 +312,10 @@ export function createPlanet() {
   // Forests scattered everywhere; the shader only shows the ones on green, forested ground.
   const GREENS = [[0.3, 0.82, 0.25], [0.14, 0.66, 0.32], [0.55, 0.86, 0.2], [0.18, 0.55, 0.36]], BLOSSOM = [1, 0.62, 0.78];
   // Forest clumps: several overlapping puffs, big enough to read from orbit (single trees looked like dots).
+  // Voxel trees: a trunk post under a stack of leaf cubes.
   const clump = mergeGeometries([
-    [0, 0.45, 0, 0.5], [0.42, 0.32, 0.1, 0.38], [-0.38, 0.34, -0.15, 0.4], [0.1, 0.3, 0.45, 0.36], [-0.12, 0.28, -0.48, 0.34], [0.05, 0.8, 0, 0.36],
-  ].map(([x, y, z, rad]) => new THREE.SphereGeometry(rad, 14, 10).translate(x, y, z)));
+    [0.22, 0.5, 0.22, 0, 0.25, 0], [1, 0.5, 1, 0, 0.75, 0], [0.6, 0.35, 0.6, 0, 1.17, 0],
+  ].map(([w, h, d, x, y, z]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)));
   const makeTrees = (geo, count, seed, trunkTop, kind = 'tree', palette = null, size = 1) => {
     const g = new THREE.InstancedBufferGeometry().copy(geo);
     const rnd = seeded(seed), dir = [], scale = [], color = [];
@@ -278,7 +333,7 @@ export function createPlanet() {
     m.frustumCulled = false;
     return m;
   };
-  const trees = makeTrees(clump, TREES, 11, -1); // -1: no trunk, all leaves
+  const trees = makeTrees(clump, TREES, 11, 0.5);
   // Palm trees on beaches: leaning trunk and a fan of flat leaves.
   const leaves = [0, 1, 2, 3, 4].map((i) => new THREE.ConeGeometry(0.12, 0.7, 4).scale(1, 1, 0.35).rotateZ(-1.9).translate(0.32, 1.12, 0).rotateY(i * 1.2566));
   const palm = mergeGeometries([new THREE.CylinderGeometry(0.04, 0.07, 1.1, 6).translate(0, 0.55, 0).rotateZ(0.12), ...leaves].map((g) => g.toNonIndexed()));

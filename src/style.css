@@ -13,11 +13,15 @@ button:focus-visible, .button:focus-within { outline: 2px solid #8fb4ff; outline
 .panel .title { color: #e8ecf6; margin-top: 14px; }
 a.button { text-decoration: none; }
 .viewing #play, .viewing #choose, .viewing #link, .viewing .timeline { display: none; } /* a shared planet: look, don't play */
-.looks { display: flex; gap: 6px; margin-top: 10px; }
+.looks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .looks .button { padding: 4px 12px; font-size: 13px; }
 .looks .button[aria-pressed="true"] { background: #ffffffe0; color: #1c1b3a; }
 body[data-look="neon"] { background: radial-gradient(ellipse at 70% 20%, #5a1470 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #0d4a6a 0%, transparent 50%), #05031a; }
 body[data-look="candy"] { background: radial-gradient(ellipse at 70% 20%, #8a5aa8 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #3f7fa8 0%, transparent 50%), #2a2350; }
+body[data-look="persona"] { background: radial-gradient(ellipse at 70% 20%, #1f5fd0 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #0a2a6a 0%, transparent 50%), #030820; }
+body[data-look="sekiro"] { background: radial-gradient(ellipse at 70% 20%, #7a4a26 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #2c3a36 0%, transparent 50%), #15130f; }
+body[data-look="wuwa"] { background: radial-gradient(ellipse at 70% 20%, #4f8fc0 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #6ab8c8 0%, transparent 50%), #1b2f4a; }
+body[data-look="fortnite"] { background: radial-gradient(ellipse at 70% 20%, #7a3cff 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #0a7ae0 0%, transparent 50%), #1a1050; }
 .climb { position: fixed; right: 24px; bottom: 56px; display: flex; flex-direction: column; gap: 10px; }
 .climb[hidden], .steer[hidden] { display: none; }
 .steer { position: fixed; left: 24px; bottom: 56px; display: grid; grid-template-columns: repeat(3, 56px); gap: 10px; }
