@@ -199,3 +199,29 @@ renderer.setAnimationLoop(() => {
 // Open on the demo planet, already grown.
 const demoBlob = new Blob([toWav(makeDemo(), DEMO_RATE)], { type: 'audio/wav' });
 loadSong(demoBlob, 'Demo song', false);
+
+// Save or share a picture of the planet (just the image; the song is never included).
+$('save').addEventListener('click', async () => {
+  renderer.render(scene, camera); // read the canvas in the same task, before the browser clears it
+  // Put the planet on a space background with a small caption, so the shared picture stands alone.
+  const src = renderer.domElement, out = document.createElement('canvas');
+  out.width = src.width; out.height = src.height;
+  const g = out.getContext('2d'), bg = g.createRadialGradient(out.width * 0.2, out.height, 0, out.width * 0.5, out.height * 0.5, out.width * 0.8);
+  bg.addColorStop(0, '#1d4f6e'); bg.addColorStop(1, '#241a4d');
+  g.fillStyle = bg; g.fillRect(0, 0, out.width, out.height);
+  g.drawImage(src, 0, 0);
+  const fs = Math.round(out.height * 0.03);
+  g.font = `600 ${fs}px ui-rounded, system-ui, sans-serif`; g.fillStyle = '#ffffffcc';
+  g.fillText(`Music Planet · ${$('title').textContent || ''}`, fs, out.height - fs);
+  const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
+  if (!blob) return;
+  const name = `music-planet-${($('title').textContent || 'planet').replace(/\.[a-z0-9]+$/i, '').replace(/[^\w]+/g, '-').toLowerCase()}.png`;
+  const file = new File([blob], name, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'My Music Planet' }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});

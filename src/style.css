@@ -5,7 +5,7 @@ html, body { margin: 0; height: 100%; color: #f2f4ff; font: 15px/1.45 ui-rounded
 h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: 0.02em; }
 .panel p { margin: 0 0 14px; color: #c9cfee; }
 .panel p:empty { display: none; }
-.row { display: flex; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
 button, .button { font: inherit; font-weight: 600; color: #1c1b3a; background: linear-gradient(#fff, #dfe4ff); transition: transform .15s; border: 0; border-radius: 999px; padding: 8px 18px; cursor: pointer; }
 .button { background: #ffffff1a; color: #f2f4ff; box-shadow: inset 0 0 0 1px #ffffff55; }
 button:hover, .button:hover { transform: translateY(-1px); }
@@ -25,3 +25,4 @@ button:focus-visible, .button:focus-within { outline: 2px solid #8fb4ff; outline
 @keyframes turn { to { transform: rotate(360deg); } }
 button:disabled, .button.disabled { opacity: .5; cursor: default; pointer-events: none; transform: none; }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } button, .button { transition: none; } }
+button, .button { white-space: nowrap; }
