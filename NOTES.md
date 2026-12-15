@@ -68,3 +68,8 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - UI words: intense songs called "laid-back" 4/29 -> 0/29; calm songs called "laid-back" 9/15 -> 12/15.
 - energy is now that blend; rough = energy, so terrain is unchanged. Tempo (32 exact, 0 half/double) and chorus checks unchanged.
 - Still wrong: UNFORGIVEN MV rip 0.22 ("laid-back", published 88). Its file has 77 s of MV extras and very dynamic audio. Next: detect MV extras.
+
+## MV-extras trimming: tried, not shipped (Dec 15)
+- Test: 44 files with known release length (lyrics database); 9 have 5-88 s extra. Trim leading/trailing seconds more than N dB below the median (3 s hold). Script: local/bench/trim.mjs.
+- N = 6/8/10/12/15 dB: extras missed by 25-29 s on average; clean files wrongly lose 4-11 s (real fade-ins/outs). UNFORGIVEN: 0-38 s cut of 77.
+- MV extras are often loud (dialogue, effects, other music) and can sit mid-song (UNFORGIVEN interlude about 80-100 s), so edge trimming can't fix them. Practical answer: use release audio, not MV rips.
