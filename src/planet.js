@@ -3,12 +3,26 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { COLS, BANDS, CITY_COLS, CITY_ROWS } from './analyze.js';
 
 // Astro Bot-like toy world: bright, glossy, chunky, rounded. Not realistic.
-// shortcut: one look so far; two more arrive on Day 3 as more settings objects.
+// Looks change colour and mood only, never the shape. Arrays become colour uniforms (cName), numbers float uniforms (uName).
+// bloom/flower/ice/tropic tint the chorus, bridge and dance-break ground; leafMix pulls trees toward `leaf`; night lights the windows.
 export const LOOKS = {
   natural: {
-    deep: [0.0, 0.35, 0.85], shallow: [0.0, 0.8, 0.9], sand: [1, 0.86, 0.5], grass: [0.38, 0.86, 0.2], forest: [0.12, 0.66, 0.3],
+    deep: [0.0, 0.35, 0.85], shallow: [0.0, 0.8, 0.9], lagoon: [0.45, 0.95, 0.9], sand: [1, 0.86, 0.5], grass: [0.38, 0.86, 0.2], forest: [0.12, 0.66, 0.3],
     rock: [0.62, 0.5, 0.9], snow: [1, 1, 1], leaf: [0.2, 0.8, 0.3], trunk: [0.55, 0.35, 0.2], window: [1, 0.85, 0.35],
-    shade: [0.4, 0.42, 0.85], sky: [0.45, 0.75, 1],
+    shade: [0.4, 0.42, 0.85], sky: [0.45, 0.75, 1], rim: [0.55, 0.8, 1], cloud: [1, 1, 1],
+    bloom: [0.45, 0.9, 0.3], flower: [1, 0.62, 0.8], ice: [0.72, 0.9, 0.98], tropic: [0.2, 0.85, 0.7], leafMix: 0, night: 0,
+  },
+  neon: {
+    deep: [0.04, 0.02, 0.2], shallow: [0.1, 0.25, 0.85], lagoon: [0.2, 1, 0.95], sand: [1, 0.35, 0.75], grass: [0.16, 0.14, 0.45], forest: [0.26, 0.1, 0.55],
+    rock: [0.1, 0.75, 0.95], snow: [1, 0.95, 0.55], leaf: [0.2, 1, 0.75], trunk: [0.9, 0.3, 1], window: [0.35, 1, 0.95],
+    shade: [0.25, 0.12, 0.6], sky: [1, 0.3, 0.9], rim: [1, 0.35, 0.95], cloud: [0.75, 0.6, 1],
+    bloom: [0.55, 0.15, 0.75], flower: [1, 0.95, 0.3], ice: [0.4, 0.95, 1], tropic: [0.1, 0.9, 0.6], leafMix: 0.85, night: 0.7,
+  },
+  candy: {
+    deep: [0.35, 0.55, 1], shallow: [0.5, 0.88, 1], lagoon: [0.75, 1, 0.95], sand: [1, 0.93, 0.78], grass: [1, 0.72, 0.84], forest: [0.95, 0.55, 0.75],
+    rock: [0.62, 0.78, 1], snow: [1, 1, 1], leaf: [1, 0.48, 0.68], trunk: [1, 0.95, 0.98], window: [1, 0.95, 0.6],
+    shade: [0.78, 0.58, 0.92], sky: [1, 0.72, 0.9], rim: [1, 0.85, 0.95], cloud: [1, 0.96, 1],
+    bloom: [0.7, 0.95, 0.65], flower: [1, 1, 1], ice: [0.78, 0.85, 1], tropic: [0.6, 1, 0.85], leafMix: 0.8, night: 0,
   },
 };
 const ROOFS = [[1, 0.35, 0.35], [0.25, 0.55, 1], [1, 0.75, 0.2], [0.6, 0.35, 0.95], [0.2, 0.75, 0.6]];
@@ -93,7 +107,7 @@ void main() {
 
 const groundFS = /* glsl */ `
 uniform float uTime; uniform sampler2D uCity, uSect;
-uniform vec3 uSun, cDeep, cShallow, cSand, cGrass, cForest, cRock, cSnow, cShade;
+uniform vec3 uSun, cDeep, cShallow, cLagoon, cSand, cGrass, cForest, cRock, cSnow, cShade, cRim, cBloom, cFlower, cIce, cTropic;
 varying float vH, vReveal; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
 const float SEA = 0.18;
 ${noise}
@@ -108,7 +122,7 @@ void main() {
   }
   float slope = 1.0 - dot(n, up);
   vec3 col;
-  if (sea) col = mix(mix(cDeep, cShallow, smoothstep(0.04, SEA, vH)), vec3(0.45, 0.95, 0.9), smoothstep(SEA - 0.035, SEA, vH)); // bright lagoon edge
+  if (sea) col = mix(mix(cDeep, cShallow, smoothstep(0.04, SEA, vH)), cLagoon, smoothstep(SEA - 0.035, SEA, vH)); // bright lagoon edge
   else if (vH < 0.215) col = cSand; // thin beach ring; the rest of the land is green
   else if (vH < 0.55) col = mix(cGrass, cForest, smoothstep(0.5, 0.62, fbm(vObj * 6.0)));
   else if (vH < 0.8) col = cRock;
@@ -117,10 +131,10 @@ void main() {
   float kind = texture2D(uSect, vec2(fract(atan(vObj.z, -vObj.x) / 6.2831853), 0.5)).r * 255.0 / 40.0;
   if (!sea && vH >= 0.215 && vH < 0.55) {
     float chorus = 1.0 - min(abs(kind - 1.0), 1.0), bridge = 1.0 - min(abs(kind - 2.0), 1.0), brk = 1.0 - min(abs(kind - 3.0), 1.0);
-    col = mix(col, vec3(0.45, 0.9, 0.3), chorus * 0.6);
-    col = mix(col, vec3(1.0, 0.62, 0.8), chorus * step(0.62, fbm(vObj * 30.0)) * 0.9); // flower fields
-    col = mix(col, vec3(0.72, 0.9, 0.98), bridge * 0.75);
-    col = mix(col, vec3(0.2, 0.85, 0.7), brk * 0.55);
+    col = mix(col, cBloom, chorus * 0.6);
+    col = mix(col, cFlower, chorus * step(0.62, fbm(vObj * 30.0)) * 0.9); // flower fields
+    col = mix(col, cIce, bridge * 0.75);
+    col = mix(col, cTropic, brk * 0.55);
   }
   if (!sea && vH < 0.85 && slope > 0.3 && vH > 0.24) col = mix(col, cRock, 0.8);
   // City ground: light paving under the buildings.
@@ -131,7 +145,7 @@ void main() {
   vec3 lit = mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d));
   vec3 H = normalize(uSun + V);
   lit += pow(max(dot(n, H), 0.0), sea ? 120.0 : 24.0) * (sea ? 1.0 : 0.3) * smoothstep(0.0, 0.2, d);
-  lit += vec3(0.55, 0.8, 1.0) * smoothstep(0.65, 0.98, 1.0 - max(dot(up, V), 0.0)) * 0.35;
+  lit += cRim * smoothstep(0.65, 0.98, 1.0 - max(dot(up, V), 0.0)) * 0.35;
   gl_FragColor = vec4(lit, 1.0);
 }`;
 
@@ -164,12 +178,12 @@ void main() {
 }`;
 
 const propFS = (kind, trunkTop = 0) => /* glsl */ `
-uniform vec3 uSun, cShade, cWindow, cTrunk; uniform float uFlash, uCityGlow;
+uniform vec3 uSun, cShade, cWindow, cTrunk, cLeaf; uniform float uFlash, uCityGlow, uLeafMix, uNight;
 varying vec3 vN, vCol, vLocal, vW; varying float vFresh;
 void main() {
   vec3 n = normalize(vN), V = normalize(cameraPosition - vW);
   ${kind !== 'building'
-    ? `vec3 col = vLocal.y < ${trunkTop.toFixed(2)} ? cTrunk : vCol;`
+    ? `vec3 col = vLocal.y < ${trunkTop.toFixed(2)} ? cTrunk : mix(vCol, cLeaf * (0.6 + 0.6 * vCol.g), uLeafMix);`
     : 'bool roof = vLocal.y > 0.99; vec3 col = roof ? vCol : vec3(1.0, 0.96, 0.9);'}
   float d = dot(n, uSun);
   vec3 lit = mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d));
@@ -178,7 +192,7 @@ void main() {
   // Windows: a grid on the walls, lit at night and when the song passes.
   vec2 w = abs(vLocal.x) > 0.49 ? vLocal.zy : vLocal.xy;
   float win = step(0.35, fract(w.x * 3.0 + 0.5)) * step(0.4, fract(w.y * 5.0)) * step(vLocal.y, 0.9) * (roof ? 0.0 : 1.0);
-  float night = 1.0 - smoothstep(-0.1, 0.15, d);
+  float night = max(1.0 - smoothstep(-0.1, 0.15, d), uNight);
   lit = mix(lit, lit * 0.6 + cWindow * (0.4 + 1.2 * night) * (uCityGlow + 1.5 * vFresh * (0.5 + uFlash)), win * 0.9);`}
   gl_FragColor = vec4(lit, 1.0);
 }`;
@@ -216,7 +230,8 @@ export function createPlanet() {
     uProgress: { value: 1 }, uAmp: { value: 0.15 }, uRough: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uCityGlow: { value: 0.6 },
     uSun: { value: new THREE.Vector3(0.75, 0.6, 0.55).normalize() },
   };
-  for (const [k, v] of Object.entries(look)) uniforms['c' + k[0].toUpperCase() + k.slice(1)] = { value: new THREE.Color(...v) };
+  const uName = (k, v) => (Array.isArray(v) ? 'c' : 'u') + k[0].toUpperCase() + k.slice(1);
+  for (const [k, v] of Object.entries(look)) uniforms[uName(k, v)] = { value: Array.isArray(v) ? new THREE.Color(...v) : v };
 
   const ground = new THREE.Mesh(evenSphere(), new THREE.ShaderMaterial({ uniforms, vertexShader: groundVS, fragmentShader: groundFS }));
 
@@ -261,33 +276,67 @@ export function createPlanet() {
 
   // Thin glowing atmosphere.
   const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.12, 64, 32), new THREE.ShaderMaterial({
-    uniforms: { uSky: { value: new THREE.Color(...look.sky) } },
+    uniforms: { uSky: uniforms.cSky },
     vertexShader: 'varying vec3 vN, vV; void main(){ vN = normalize(normalMatrix * normal); vV = normalize(-(modelViewMatrix * vec4(position,1.0)).xyz); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 uSky; varying vec3 vN, vV; void main(){ float r = pow(1.0 - abs(dot(vN, vV)), 2.0); gl_FragColor = vec4(uSky, r * 0.45); }',
     side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
 
   // Soft puffy clouds drifting above the ground.
-  const cloudUniforms = { uTime: { value: 0 }, uSun: uniforms.uSun };
+  const cloudUniforms = { uTime: { value: 0 }, uSun: uniforms.uSun, cCloud: uniforms.cCloud };
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.2, 128, 64), new THREE.ShaderMaterial({
     uniforms: cloudUniforms, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float uTime; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN; ${noise}
+    fragmentShader: `uniform float uTime; uniform vec3 uSun, cCloud; varying vec2 vUv; varying vec3 vN; ${noise}
       void main(){
         float lat = abs(vUv.y * 2.0 - 1.0);
         vec3 q = vec3(vUv.x * 12.0 + uTime * 0.02, vUv.y * 6.0, uTime * 0.01);
         float c = smoothstep(0.58, 0.68, fbm(q)) * (1.0 - smoothstep(0.75, 0.9, lat));
         float lit = mix(0.65, 1.0, smoothstep(-0.1, 0.2, dot(vN, uSun)));
         c *= smoothstep(0.05, 0.35, dot(vN, normalize(cameraPosition)));
-        gl_FragColor = vec4(vec3(1.0) * lit, c * 0.85);
+        gl_FragColor = vec4(cCloud * lit, c * 0.85);
       }`,
   }));
 
   const group = new THREE.Group();
   group.add(ground, buildings, trees, palms, clouds, atmo);
 
+  // Ground height probe for flying: the same terrain shader, one pixel per asked direction, read back.
+  const PROBE = 8, probeRT = new THREE.WebGLRenderTarget(PROBE, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+  const probeGeo = new THREE.BufferGeometry(), probeDir = new Float32Array(PROBE * 3), probePx = new Uint8Array(PROBE * 4);
+  probeGeo.setAttribute('position', new THREE.BufferAttribute(probeDir, 3));
+  probeGeo.setAttribute('aIdx', new THREE.BufferAttribute(Float32Array.from({ length: PROBE }, (_, i) => i), 1));
+  const probeScene = new THREE.Scene(), probeCam = new THREE.Camera();
+  const probePts = new THREE.Points(probeGeo, new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: `attribute float aIdx; varying float vH; ${noise}${terrain}
+      void main() { vec3 d = normalize(position); vec2 uv = dirToUv(d); vH = terrainH(d, uv, revealAt(uv.x));
+        gl_Position = vec4((aIdx + 0.5) / ${PROBE}.0 * 2.0 - 1.0, 0.0, 0.0, 1.0); gl_PointSize = 1.0; }`,
+    fragmentShader: 'varying float vH; void main() { float v = vH * 255.0; gl_FragColor = vec4(floor(v) / 255.0, fract(v), 0.0, 1.0); }',
+  }));
+  probePts.frustumCulled = false;
+  probeScene.add(probePts);
+
   return {
     group, uniforms, cloudUniforms,
+    setLook(name) {
+      for (const [k, v] of Object.entries(LOOKS[name] || LOOKS.natural)) {
+        const u = uniforms[uName(k, v)];
+        Array.isArray(v) ? u.value.setRGB(...v) : (u.value = v);
+      }
+    },
+    // Ground radius (planet's own units, before the pulse) under each direction, up to 8 at once.
+    groundAt(renderer, dirs) {
+      dirs.forEach((d, i) => probeDir.set([d.x, d.y, d.z], i * 3));
+      probeGeo.attributes.position.needsUpdate = true;
+      probeGeo.setDrawRange(0, dirs.length);
+      const prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(probeRT);
+      renderer.render(probeScene, probeCam);
+      renderer.readRenderTargetPixels(probeRT, 0, 0, PROBE, 1, probePx);
+      renderer.setRenderTarget(prev);
+      return dirs.map((_, i) => 1 + Math.max((probePx[i * 4] + probePx[i * 4 + 1] / 255) / 255, 0.18) * uniforms.uAmp.value);
+    },
     setData(d) {
       // analyze stores time-major (c * BANDS + b); the texture wants one row per band.
       const img = heightTex.image.data;

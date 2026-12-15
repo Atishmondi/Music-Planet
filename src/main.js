@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { analyze } from './analyze.js';
 import { createPlanet } from './planet.js';
+import { createFlyer } from './fly.js';
 import { makeDemo, toWav, DEMO_RATE } from './demo.js';
 import './style.css';
 
@@ -35,6 +36,35 @@ scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ size: 0.07, color: 
 const planet = createPlanet();
 scene.add(planet.group);
 if (import.meta.env.DEV) window.planet = planet; // test handle, dev server only
+
+// Looks: colour and mood only, the planet's shape stays the same.
+for (const b of document.querySelectorAll('[data-look]')) b.onclick = () => {
+  planet.setLook(b.dataset.look);
+  document.body.dataset.look = b.dataset.look;
+  for (const o of document.querySelectorAll('[data-look]')) o.setAttribute('aria-pressed', o === b);
+};
+
+// Keyboard flying: F or the Fly button starts, Esc lands back in orbit.
+const fly = createFlyer({ camera, group: planet.group, groundAt: (dirs) => planet.groundAt(renderer, dirs) });
+const ORBIT_HINT = $('hint').textContent;
+function setFlying(on) {
+  if (on === fly.on) return;
+  on ? fly.enter() : fly.exit();
+  controls.enabled = !on;
+  if (!on) controls.update();
+  document.activeElement?.blur(); // so arrows and Space fly instead of moving the slider or pressing buttons
+  $('fly').textContent = on ? 'Land' : 'Fly';
+  $('hint').textContent = on ? 'W/S or ↑/↓ speed · A/D or ←/→ turn · Space/E up · Shift/Q down · Esc to land' : ORBIT_HINT;
+}
+$('fly').onclick = () => setFlying(!fly.on);
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Escape' && fly.on) { setFlying(false); e.preventDefault(); return; }
+  if (fly.key(e.code, true)) { e.preventDefault(); return; }
+  if (e.code === 'KeyF' && !e.repeat && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) setFlying(true);
+});
+addEventListener('keyup', (e) => { if (fly.key(e.code, false)) e.preventDefault(); }); // Firefox presses a focused button on Space keyup
+addEventListener('blur', () => fly.release());
 
 const audio = new Audio();
 let fresh = false, flash = 0, data = null, url = null, grown = true, pulse = 0, spin = 0;
@@ -249,7 +279,8 @@ renderer.setAnimationLoop(() => {
   }
   planet.group.rotation.y = spin;
   planet.group.scale.setScalar(1 + 0.035 * pulse * motion);
-  controls.update();
+  planet.group.updateMatrixWorld(true);
+  if (fly.on) fly.update(dt, calm.matches); else controls.update();
   // Sun sits over the viewer's right shoulder, so whatever side you orbit to is lit.
   sunDir.copy(camera.position).normalize().applyAxisAngle(camera.up, 0.6).add(camera.up.clone().multiplyScalar(0.35)).normalize();
   planet.uniforms.uSun.value.copy(sunDir);

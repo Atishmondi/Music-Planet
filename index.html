@@ -14,6 +14,12 @@
       <button id="play">Play</button>
       <label id="choose" class="button">Choose a song<input id="file" type="file" accept="audio/*" hidden /></label>
       <button id="save" class="button" title="Save or share a picture of your planet">Save picture</button>
+      <button id="fly" class="button" title="Fly low over the planet with the keyboard (F)">Fly</button>
+    </div>
+    <div class="looks" role="group" aria-label="Look">
+      <button class="button" data-look="natural" aria-pressed="true">Natural</button>
+      <button class="button" data-look="neon" aria-pressed="false">Neon</button>
+      <button class="button" data-look="candy" aria-pressed="false">Candy</button>
     </div>
     <div class="timeline">
       <div class="track">
@@ -29,7 +35,7 @@
     </section>
     <p class="statusrow"><span id="spin" class="spin" hidden aria-hidden="true"></span><span id="status" role="status" aria-live="polite"></span></p>
   </div>
-  <p class="hint">Drag to spin · scroll to zoom · your song never leaves your computer</p>
+  <p class="hint" id="hint">Drag to spin · scroll to zoom · F to fly · your song never leaves your computer</p>
   <div class="drop">Drop your song</div>
   <script type="module" src="/src/main.js"></script>
 </body>

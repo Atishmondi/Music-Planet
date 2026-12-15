@@ -11,6 +11,11 @@ button, .button { font: inherit; font-weight: 600; color: #1c1b3a; background: l
 button:hover, .button:hover { transform: translateY(-1px); }
 button:focus-visible, .button:focus-within { outline: 2px solid #8fb4ff; outline-offset: 2px; }
 .panel .title { color: #e8ecf6; margin-top: 14px; }
+.looks { display: flex; gap: 6px; margin-top: 10px; }
+.looks .button { padding: 4px 12px; font-size: 13px; }
+.looks .button[aria-pressed="true"] { background: #ffffffe0; color: #1c1b3a; }
+body[data-look="neon"] { background: radial-gradient(ellipse at 70% 20%, #5a1470 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #0d4a6a 0%, transparent 50%), #05031a; }
+body[data-look="candy"] { background: radial-gradient(ellipse at 70% 20%, #8a5aa8 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #3f7fa8 0%, transparent 50%), #2a2350; }
 .hint { position: fixed; bottom: 16px; width: 100%; text-align: center; margin: 0; color: #9aa2cc; font-size: 13px; }
 .drop { position: fixed; inset: 16px; border: 2px dashed #8fb4ff; border-radius: 16px; display: none; place-items: center; font-size: 24px; background: #03040acc; }
 .dragging .drop { display: grid; }
