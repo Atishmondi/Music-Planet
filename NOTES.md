@@ -1,0 +1,28 @@
+# Music Planet: notes
+
+Plan: ~/.claude/plans/music-planet-it-is-sleepy-volcano-of-7d97d45d-fa88-45d7-84ae-8c2a47f17969.md (4 days, Dec 15-18, no recording)
+
+## Status
+- Day 1 (Dec 15) built: demo song (src/demo.js), analyzer + 7 tests (src/analyze.js, `npm test`),
+  blocky planet (src/planet.js), page (index.html, src/main.js). Run: `npm run dev` -> http://localhost:5173
+- Waiting on owner: matching test with 3 own songs, sound off.
+
+## Decisions
+- Style (owner, Dec 15, final): Astro Bot-like toy world. Glossy, bright, rounded, bumpy textured terrain, toy cities with lit windows, soft clouds. Not blocky, not flat.
+- No recording (owner). No Spotify/Apple Music or mic mode (owner, Dec 15): song files only. Effort goes to 3 looks + keyboard flying.
+- Songs up to 10 min. Decoded at 22 kHz mono. Nothing uploaded.
+- Heights texture: analyze stores c*BANDS+b; planet.setData transposes.
+- Orchestration (owner): use parallel agents for independent pieces from Day 2.
+
+## Day 2 next
+Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, bad-file checks, independent review.
+
+## Gotchas
+- GLSL atan(z, -x) with x == 0 gives -0.0 and a wrong quadrant on some GPUs; dirToUv guards it (planet.js). Symptom was a thin wall/crack along one meridian.
+- Poles: ground is an icosphere with uv computed in the shader (a UV sphere pinched into a starburst at the top).
+
+## Tuning on real songs (Dec 15)
+- Calibrated on the owner's 50 K-pop files (Downloads/downloaded music for music planet), checked against published Tunebat energy for 36 of them.
+- density/brightness rescaled (they saturated at 1.0 on all pop songs).
+- New `energy` = loudness relative to the song's own peaks + small volume swing, gated by drum activity. Ranks songs like published energy, rho 0.66. Gain-independent so screen recordings work.
+- rough = 0.55 energy + 0.3 density + 0.15 brightness.

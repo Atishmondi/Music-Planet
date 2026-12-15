@@ -1,0 +1,288 @@
+import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { COLS, BANDS, CITY_COLS, CITY_ROWS } from './analyze.js';
+
+// Astro Bot-like toy world: bright, glossy, chunky, rounded. Not realistic.
+// shortcut: one look so far; two more arrive on Day 3 as more settings objects.
+export const LOOKS = {
+  natural: {
+    deep: [0.0, 0.35, 0.85], shallow: [0.0, 0.8, 0.9], sand: [1, 0.86, 0.5], grass: [0.38, 0.86, 0.2], forest: [0.12, 0.66, 0.3],
+    rock: [0.62, 0.5, 0.9], snow: [1, 1, 1], leaf: [0.2, 0.8, 0.3], trunk: [0.55, 0.35, 0.2], window: [1, 0.85, 0.35],
+    shade: [0.4, 0.42, 0.85], sky: [0.45, 0.75, 1],
+  },
+};
+const ROOFS = [[1, 0.35, 0.35], [0.25, 0.55, 1], [1, 0.75, 0.2], [0.6, 0.35, 0.95], [0.2, 0.75, 0.6]];
+const MAX_BUILDINGS = 1200, TREES = 900;
+
+const noise = /* glsl */ `
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) { return 0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03) + 0.125 * vnoise(p * 4.01) + 0.0625 * vnoise(p * 8.1); }
+`;
+
+// One terrain function shared by the ground, buildings and trees, so things sit exactly on the surface.
+const terrain = /* glsl */ `
+uniform sampler2D uHeight; uniform float uProgress, uAmp, uRough;
+const float SEA = 0.18;
+float revealAt(float u) {
+  float r = uProgress >= 1.0 ? 1.0 : 1.0 - smoothstep(uProgress - 0.04, uProgress, u);
+  return r * (1.0 + 0.3 * sin(r * 3.14159)); // bouncy growth
+}
+vec2 dirToUv(vec3 d) {
+  // Points with x exactly 0 would give atan(z, -0.0), which some GPUs put in the wrong
+  // quadrant (u = 0.75 instead of 0.25) and the terrain grew a thin wall there.
+  float nx = -d.x;
+  if (abs(nx) < 1e-6) nx = 1e-6;
+  float phi = atan(d.z, nx);
+  if (phi < 0.0) phi += 6.2831853;
+  return vec2(phi / 6.2831853, 1.0 - acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
+}
+float terrainH(vec3 p, vec2 uv, float reveal) {
+  float lat = abs(uv.y * 2.0 - 1.0);
+  float pole = 1.0 - smoothstep(0.5, 0.78, lat); // time has no meaning at the poles, keep them calm
+  // South = bass, north = highs. Noise wobbles the lookup so land forms continents.
+  vec2 look = vec2(uv.x + (fbm(p * 1.2 + 7.0) - 0.5) * 0.14, clamp(uv.y + (fbm(p * 1.4) - 0.5) * 0.45, 0.0, 1.0));
+  // Noise mask turns loud stretches into blobby continents instead of pole-to-pole walls.
+  float song = texture2D(uHeight, look).r * reveal * pole * (0.45 + 0.9 * fbm(p * 2.2 + 21.0));
+  float h = song + (fbm(p * 2.5) - 0.5) * 0.12;
+  h = max(h, smoothstep(0.53, 0.62, fbm(p * 4.0 + 11.0)) * 0.3 * reveal); // small sandy islands in every sea
+  float land = smoothstep(0.24, 0.36, h); // flat band near the sea stays beach
+  h += land * (fbm(p * 8.0) - 0.4) * 0.4;                       // rounded toy lumps everywhere on land
+  h += smoothstep(0.4, 0.75, song) * pow(fbm(p * 5.0 + 3.0), 2.0) * (0.35 + 0.35 * uRough); // chunky mountains
+  return clamp(h, 0.0, 1.0);
+}
+float radiusAt(float h) { return 1.0 + max(h, SEA) * uAmp; }
+`;
+
+const groundVS = /* glsl */ `
+varying float vH, vReveal; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
+${noise}${terrain}
+void main() {
+  vec3 dir = normalize(position);
+  vec2 uv0 = dirToUv(dir);
+  float reveal = revealAt(uv0.x);
+  float h = terrainH(dir, uv0, reveal);
+  vH = h; vReveal = reveal; vUv = uv0; vObj = dir;
+  vPos = (modelMatrix * vec4(dir * radiusAt(h), 1.0)).xyz;
+  vUp = normalize(mat3(modelMatrix) * dir);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
+}`;
+
+const groundFS = /* glsl */ `
+uniform float uTime; uniform sampler2D uCity;
+uniform vec3 uSun, cDeep, cShallow, cSand, cGrass, cForest, cRock, cSnow, cShade;
+varying float vH, vReveal; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
+const float SEA = 0.18;
+${noise}
+void main() {
+  vec3 up = normalize(vUp), V = normalize(cameraPosition - vPos);
+  vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
+  if (dot(n, up) < 0.0) n = -n;
+  bool sea = vH < SEA;
+  if (sea) {
+    float w = fbm(vObj * 25.0 + vec3(uTime * 0.4, 0.0, uTime * 0.3));
+    n = normalize(up + (vec3(fbm(vObj * 25.0 + 5.0), w, fbm(vObj * 25.0 + 9.0)) - 0.5) * 0.25);
+  }
+  float slope = 1.0 - dot(n, up);
+  vec3 col;
+  if (sea) col = mix(mix(cDeep, cShallow, smoothstep(0.04, SEA, vH)), vec3(0.45, 0.95, 0.9), smoothstep(SEA - 0.035, SEA, vH)); // bright lagoon edge
+  else if (vH < 0.24) col = cSand; // thin beach ring; the rest of the land is green
+  else if (vH < 0.55) col = mix(cGrass, cForest, smoothstep(0.5, 0.62, fbm(vObj * 6.0)));
+  else if (vH < 0.8) col = cRock;
+  else col = cSnow;
+  if (!sea && vH < 0.85 && slope > 0.3 && vH > 0.24) col = mix(col, cRock, 0.8);
+  // City ground: light paving under the buildings.
+  if (!sea) col = mix(col, vec3(0.92, 0.9, 0.95), smoothstep(0.1, 0.35, texture2D(uCity, vec2(fract(atan(vObj.z, -vObj.x) / 6.2831853), vUv.y)).r) * vReveal * 0.8);
+
+  // Toy plastic shading: punchy light, coloured shadow, glossy highlight, rim.
+  float d = dot(n, uSun);
+  vec3 lit = mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d));
+  vec3 H = normalize(uSun + V);
+  lit += pow(max(dot(n, H), 0.0), sea ? 120.0 : 24.0) * (sea ? 1.0 : 0.3) * smoothstep(0.0, 0.2, d);
+  lit += vec3(0.55, 0.8, 1.0) * smoothstep(0.65, 0.98, 1.0 - max(dot(up, V), 0.0)) * 0.35;
+  gl_FragColor = vec4(lit, 1.0);
+}`;
+
+// Buildings and trees: one instanced shape each, placed on the terrain in the shader.
+const SHOW = {
+  building: 'step(SEA + 0.02, h) * step(h, 0.85)',
+  tree: 'step(0.27, h) * step(h, 0.53) * step(0.47, fbm(d * 6.0))',
+  palm: 'step(SEA + 0.01, h) * step(h, 0.235)',
+};
+const propVS = (kind, trunkTop = 0) => /* glsl */ `
+attribute vec3 aDir, aScale, aColor; uniform float uTime;
+varying vec3 vN, vCol, vLocal, vW; varying float vFresh;
+${noise}${terrain}
+void main() {
+  vec3 d = normalize(aDir);
+  vec2 uv2 = dirToUv(d);
+  float rv = revealAt(uv2.x);
+  float h = terrainH(d, uv2, rv);
+  float show = ${SHOW[kind]};
+  vec3 t = normalize(cross(abs(d.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), d)), b = cross(d, t);
+  vec3 lp = position * aScale * show * clamp(rv, 0.0, 1.3);
+  ${kind !== 'building' ? 'lp.xz += vec2(sin(uTime * 1.6 + d.x * 40.0), cos(uTime * 1.3 + d.z * 40.0)) * 0.07 * lp.y; // gentle sway' : ''}
+  vec3 wp = d * (radiusAt(h) - 0.002) + t * lp.x + d * lp.y + b * lp.z;
+  vN = normalize(mat3(modelMatrix) * (t * normal.x + d * normal.y + b * normal.z));
+  vCol = aColor; vLocal = position;
+  float since = fract(uProgress - uv2.x);
+  vFresh = uProgress >= 1.0 ? 0.0 : exp(-since * 50.0);
+  vW = (modelMatrix * vec4(wp, 1.0)).xyz;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
+}`;
+
+const propFS = (kind, trunkTop = 0) => /* glsl */ `
+uniform vec3 uSun, cShade, cWindow, cTrunk; uniform float uFlash, uCityGlow;
+varying vec3 vN, vCol, vLocal, vW; varying float vFresh;
+void main() {
+  vec3 n = normalize(vN), V = normalize(cameraPosition - vW);
+  ${kind !== 'building'
+    ? `vec3 col = vLocal.y < ${trunkTop.toFixed(2)} ? cTrunk : vCol;`
+    : 'bool roof = vLocal.y > 0.99; vec3 col = roof ? vCol : vec3(1.0, 0.96, 0.9);'}
+  float d = dot(n, uSun);
+  vec3 lit = mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d));
+  lit += pow(max(dot(n, normalize(uSun + V)), 0.0), 30.0) * 0.35 * step(0.0, d);
+  ${kind !== 'building' ? '' : `
+  // Windows: a grid on the walls, lit at night and when the song passes.
+  vec2 w = abs(vLocal.x) > 0.49 ? vLocal.zy : vLocal.xy;
+  float win = step(0.35, fract(w.x * 3.0 + 0.5)) * step(0.4, fract(w.y * 5.0)) * step(vLocal.y, 0.9) * (roof ? 0.0 : 1.0);
+  float night = 1.0 - smoothstep(-0.1, 0.15, d);
+  lit = mix(lit, lit * 0.6 + cWindow * (0.4 + 1.2 * night) * (uCityGlow + 1.5 * vFresh * (0.5 + uFlash)), win * 0.9);`}
+  gl_FragColor = vec4(lit, 1.0);
+}`;
+
+// Even sphere (no pinch at the poles), each point stored once to save memory.
+function evenSphere() {
+  const g = new THREE.IcosahedronGeometry(1, 150);
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  return mergeVertices(g, 1e-6);
+}
+
+function dirFromUv(u, v) {
+  const phi = u * Math.PI * 2, th = (1 - v) * Math.PI;
+  return [-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)];
+}
+function seeded(seed) {
+  return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+}
+
+export function createPlanet() {
+  const heightTex = new THREE.DataTexture(new Uint8Array(COLS * BANDS), COLS, BANDS, THREE.RedFormat);
+  heightTex.wrapS = THREE.RepeatWrapping;
+  heightTex.magFilter = heightTex.minFilter = THREE.LinearFilter;
+  const cityTex = new THREE.DataTexture(new Uint8Array(CITY_COLS * CITY_ROWS), CITY_COLS, CITY_ROWS, THREE.RedFormat);
+  cityTex.wrapS = THREE.RepeatWrapping;
+  cityTex.magFilter = cityTex.minFilter = THREE.LinearFilter;
+  const look = LOOKS.natural;
+  const uniforms = {
+    uHeight: { value: heightTex }, uCity: { value: cityTex },
+    uProgress: { value: 1 }, uAmp: { value: 0.15 }, uRough: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uCityGlow: { value: 0.6 },
+    uSun: { value: new THREE.Vector3(0.75, 0.6, 0.55).normalize() },
+  };
+  for (const [k, v] of Object.entries(look)) uniforms['c' + k[0].toUpperCase() + k.slice(1)] = { value: new THREE.Color(...v) };
+
+  const ground = new THREE.Mesh(evenSphere(), new THREE.ShaderMaterial({ uniforms, vertexShader: groundVS, fragmentShader: groundFS }));
+
+  // Buildings: boxes standing on their base, filled from the city map in setData.
+  const bGeo = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
+  const bDir = new Float32Array(MAX_BUILDINGS * 3), bScale = new Float32Array(MAX_BUILDINGS * 3), bColor = new Float32Array(MAX_BUILDINGS * 3);
+  bGeo.setAttribute('aDir', new THREE.InstancedBufferAttribute(bDir, 3));
+  bGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(bScale, 3));
+  bGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(bColor, 3));
+  bGeo.instanceCount = 0;
+  const buildings = new THREE.Mesh(bGeo, new THREE.ShaderMaterial({ uniforms, vertexShader: propVS('building'), fragmentShader: propFS('building') }));
+  buildings.frustumCulled = false;
+
+  // Forests scattered everywhere; the shader only shows the ones on green, forested ground.
+  const GREENS = [[0.3, 0.82, 0.25], [0.14, 0.66, 0.32], [0.55, 0.86, 0.2], [0.18, 0.55, 0.36]], BLOSSOM = [1, 0.62, 0.78];
+  // Forest clumps: several overlapping puffs, big enough to read from orbit (single trees looked like dots).
+  const clump = mergeGeometries([
+    [0, 0.45, 0, 0.5], [0.42, 0.32, 0.1, 0.38], [-0.38, 0.34, -0.15, 0.4], [0.1, 0.3, 0.45, 0.36], [-0.12, 0.28, -0.48, 0.34], [0.05, 0.8, 0, 0.36],
+  ].map(([x, y, z, rad]) => new THREE.SphereGeometry(rad, 14, 10).translate(x, y, z)));
+  const makeTrees = (geo, count, seed, trunkTop, kind = 'tree', palette = null, size = 1) => {
+    const g = new THREE.InstancedBufferGeometry().copy(geo);
+    const rnd = seeded(seed), dir = [], scale = [], color = [];
+    for (let i = 0; i < count; i++) {
+      const z = rnd() * 2 - 1, a = rnd() * Math.PI * 2, r = Math.sqrt(1 - z * z), s = (0.018 + rnd() * 0.012) * size;
+      dir.push(r * Math.cos(a), z, r * Math.sin(a));
+      scale.push(s, s * (0.9 + rnd() * 0.5), s);
+      color.push(...(palette ? palette[Math.floor(rnd() * palette.length)] : rnd() < 0.1 ? BLOSSOM : GREENS[Math.floor(rnd() * GREENS.length)]));
+    }
+    g.setAttribute('aDir', new THREE.InstancedBufferAttribute(new Float32Array(dir), 3));
+    g.setAttribute('aScale', new THREE.InstancedBufferAttribute(new Float32Array(scale), 3));
+    g.setAttribute('aColor', new THREE.InstancedBufferAttribute(new Float32Array(color), 3));
+    g.instanceCount = count;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: propVS(kind, trunkTop), fragmentShader: propFS(kind, trunkTop) }));
+    m.frustumCulled = false;
+    return m;
+  };
+  const trees = makeTrees(clump, TREES, 11, -1); // -1: no trunk, all leaves
+  // Palm trees on beaches: leaning trunk and a fan of flat leaves.
+  const leaves = [0, 1, 2, 3, 4].map((i) => new THREE.ConeGeometry(0.12, 0.7, 4).scale(1, 1, 0.35).rotateZ(-1.9).translate(0.32, 1.12, 0).rotateY(i * 1.2566));
+  const palm = mergeGeometries([new THREE.CylinderGeometry(0.04, 0.07, 1.1, 6).translate(0, 0.55, 0).rotateZ(0.12), ...leaves].map((g) => g.toNonIndexed()));
+  const palms = makeTrees(palm, 450, 31, 1.0, 'palm', [[0.25, 0.8, 0.3], [0.4, 0.88, 0.25]], 1.8);
+
+  // Thin glowing atmosphere.
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.12, 64, 32), new THREE.ShaderMaterial({
+    uniforms: { uSky: { value: new THREE.Color(...look.sky) } },
+    vertexShader: 'varying vec3 vN, vV; void main(){ vN = normalize(normalMatrix * normal); vV = normalize(-(modelViewMatrix * vec4(position,1.0)).xyz); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 uSky; varying vec3 vN, vV; void main(){ float r = pow(1.0 - abs(dot(vN, vV)), 2.0); gl_FragColor = vec4(uSky, r * 0.45); }',
+    side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+
+  // Soft puffy clouds drifting above the ground.
+  const cloudUniforms = { uTime: { value: 0 }, uSun: uniforms.uSun };
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.2, 128, 64), new THREE.ShaderMaterial({
+    uniforms: cloudUniforms, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float uTime; uniform vec3 uSun; varying vec2 vUv; varying vec3 vN; ${noise}
+      void main(){
+        float lat = abs(vUv.y * 2.0 - 1.0);
+        vec3 q = vec3(vUv.x * 12.0 + uTime * 0.02, vUv.y * 6.0, uTime * 0.01);
+        float c = smoothstep(0.58, 0.68, fbm(q)) * (1.0 - smoothstep(0.75, 0.9, lat));
+        float lit = mix(0.65, 1.0, smoothstep(-0.1, 0.2, dot(vN, uSun)));
+        c *= smoothstep(0.05, 0.35, dot(vN, normalize(cameraPosition)));
+        gl_FragColor = vec4(vec3(1.0) * lit, c * 0.85);
+      }`,
+  }));
+
+  const group = new THREE.Group();
+  group.add(ground, buildings, trees, palms, clouds, atmo);
+
+  return {
+    group, uniforms, cloudUniforms,
+    setData(d) {
+      // analyze stores time-major (c * BANDS + b); the texture wants one row per band.
+      const img = heightTex.image.data;
+      for (let c = 0; c < COLS; c++) for (let b = 0; b < BANDS; b++) img[b * COLS + c] = d.heights[c * BANDS + b];
+      heightTex.needsUpdate = true;
+      cityTex.image.data.set(d.cities); cityTex.needsUpdate = true;
+      uniforms.uRough.value = d.character.rough;
+      uniforms.uAmp.value = 0.13 + 0.06 * d.character.rough;
+      uniforms.uCityGlow.value = 0.3 + 0.7 * d.character.density;
+
+      // Buildings on the strongest drum hits only, spread over the whole song (busy songs hit the cap).
+      const r = seeded(5);
+      const cells = [];
+      for (let i = 0; i < d.cities.length; i++) if (d.cities[i] > 90) cells.push(i);
+      for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+      let n = 0;
+      for (const i of cells) {
+        const x = i % CITY_COLS, y = Math.floor(i / CITY_COLS), v = d.cities[i] / 255;
+        for (let k = 0, count = 1 + Math.round(v * 2); k < count && n < MAX_BUILDINGS; k++, n++) {
+          bDir.set(dirFromUv((x + r()) / CITY_COLS, (y + r()) / CITY_ROWS), n * 3);
+          const w = 0.015 + r() * 0.012;
+          bScale.set([w, 0.02 + v * (0.3 + 0.7 * r()) * 0.1, w * (0.8 + r() * 0.4)], n * 3);
+          bColor.set(ROOFS[Math.floor(r() * ROOFS.length)], n * 3);
+        }
+      }
+      bGeo.instanceCount = n;
+      for (const name of ['aDir', 'aScale', 'aColor']) bGeo.attributes[name].needsUpdate = true;
+    },
+  };
+}
