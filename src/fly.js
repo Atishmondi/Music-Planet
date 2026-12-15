@@ -12,7 +12,7 @@ const ease = (k, dt) => 1 - Math.exp(-k * dt);
 export function createFlyer({ camera, group, groundAt }) {
   const held = new Set(), p = new THREE.Vector3(), f = new THREE.Vector3(), side = new THREE.Vector3();
   const q = new THREE.Quaternion(), look = new THREE.Vector3();
-  let speed = 0, turn = 0, alt = 0.06, r = ORBIT;
+  let speed = 0, turn = 0, alt = 0.06, r = ORBIT, back = ORBIT; // back: orbit distance to return to on landing
   const has = (a) => held.has(a);
   const ahead = (arc) => p.clone().applyAxisAngle(side.crossVectors(p, f).normalize(), arc);
 
@@ -21,12 +21,12 @@ export function createFlyer({ camera, group, groundAt }) {
     enter() {
       group.updateMatrixWorld(true);
       const local = group.worldToLocal(camera.position.clone());
-      r = local.length();
+      r = back = local.length();
       p.copy(local).normalize();
       // Head "up the screen", so you swoop down facing the way the view already pointed.
       group.getWorldQuaternion(q).invert();
       f.copy(camera.up).applyQuaternion(q).addScaledVector(p, -camera.up.clone().applyQuaternion(q).dot(p));
-      if (f.lengthSq() < 1e-6) f.set(1, 0, 0).addScaledVector(p, -p.x);
+      if (f.lengthSq() < 1e-6) f.set(Math.abs(p.y) < 0.9 ? 0 : 1, Math.abs(p.y) < 0.9 ? 1 : 0, 0).addScaledVector(p, -(Math.abs(p.y) < 0.9 ? p.y : p.x)); // any axis not along p
       f.normalize();
       speed = turn = 0; alt = 0.06;
       camera.near = 0.003; camera.updateProjectionMatrix();
@@ -35,7 +35,7 @@ export function createFlyer({ camera, group, groundAt }) {
     exit() {
       held.clear();
       group.updateMatrixWorld(true);
-      camera.position.copy(group.localToWorld(p.clone())).normalize().multiplyScalar(ORBIT);
+      camera.position.copy(group.localToWorld(p.clone())).normalize().multiplyScalar(back);
       camera.up.set(0, 1, 0);
       camera.near = 0.01; camera.updateProjectionMatrix();
       camera.lookAt(0, 0, 0);

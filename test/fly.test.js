@@ -39,5 +39,5 @@ test('the flyer moves forward and Esc returns to orbit', () => {
   assert.ok(camera.position.distanceTo(before) > 0.05, 'did not move');
   assert.equal(fly.key('Escape', true), true);
   assert.equal(fly.on, false);
-  assert.ok(Math.abs(camera.position.length() - 3.7) < 1e-6);
+  assert.ok(Math.abs(camera.position.length() - Math.hypot(0.9, 3.7)) < 1e-6, 'lands back at the distance it took off from');
 });

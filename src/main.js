@@ -52,7 +52,8 @@ function setFlying(on) {
   on ? fly.enter() : fly.exit();
   controls.enabled = !on;
   if (!on) controls.update();
-  document.activeElement?.blur(); // so arrows and Space fly instead of moving the slider or pressing buttons
+  if (on) document.activeElement?.blur(); // so arrows and Space fly instead of moving the slider or pressing buttons
+  else if (document.activeElement === document.body) $('fly').focus(); // keyboard users land where they took off
   $('fly').textContent = on ? 'Land' : 'Fly';
   $('climb').hidden = $('steer').hidden = !on;
   $('hint').textContent = on ? 'W/S or ↑/↓ speed · A/D or ←/→ turn · Space/E up · Shift/Q down · Esc to land' : ORBIT_HINT;
@@ -67,8 +68,11 @@ for (const b of document.querySelectorAll('#climb button, #steer button')) {
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Escape' && fly.on) { setFlying(false); e.preventDefault(); return; }
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+  // A control the user moved focus to (Tab, or a click on Play mid-flight) keeps its own keys.
+  if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) && !e.target.closest('#climb, #steer') && e.code !== 'KeyF') return;
   if (fly.key(e.code, true)) { e.preventDefault(); return; }
-  if (e.code === 'KeyF' && !e.repeat && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) setFlying(true);
+  if (e.code === 'KeyF' && !e.repeat && !typing) setFlying(!fly.on);
 });
 addEventListener('keyup', (e) => { if (fly.key(e.code, false)) e.preventDefault(); }); // Firefox presses a focused button on Space keyup
 addEventListener('blur', () => fly.release());
