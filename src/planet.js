@@ -44,6 +44,7 @@ uniform sampler2D uHeight, uSect; uniform float uProgress, uAmp, uRough;
 const float SEA = 0.18;
 float revealAt(float u) {
   float r = uProgress >= 1.0 ? 1.0 : 1.0 - smoothstep(uProgress - 0.04, uProgress, u);
+  r = max(r, smoothstep(0.97, 1.0, uProgress)); // last 3% of the song: the rest rises, so no strip of sea is left at the seam
   return r * (1.0 + 0.3 * sin(r * 3.14159)); // bouncy growth
 }
 vec2 dirToUv(vec3 d) {
@@ -295,11 +296,11 @@ export function createPlanet() {
   const cloudUniforms = { uTime: { value: 0 }, uSun: uniforms.uSun, cCloud: uniforms.cCloud };
   const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.2, 128, 64), new THREE.ShaderMaterial({
     uniforms: cloudUniforms, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float uTime; uniform vec3 uSun, cCloud; varying vec2 vUv; varying vec3 vN; ${noise}
+    vertexShader: 'varying vec2 vUv; varying vec3 vN, vDir; void main(){ vUv = uv; vDir = normalize(position); vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform float uTime; uniform vec3 uSun, cCloud; varying vec2 vUv; varying vec3 vN, vDir; ${noise}
       void main(){
         float lat = abs(vUv.y * 2.0 - 1.0);
-        vec3 q = vec3(vUv.x * 12.0 + uTime * 0.02, vUv.y * 6.0, uTime * 0.01);
+        vec3 q = vDir * 1.9 + vec3(uTime * 0.02, 0.0, uTime * 0.01); // from the 3D direction: no seam where the map wraps
         float c = smoothstep(0.58, 0.68, fbm(q)) * (1.0 - smoothstep(0.75, 0.9, lat));
         float lit = mix(0.65, 1.0, smoothstep(-0.1, 0.2, dot(vN, uSun)));
         c *= smoothstep(0.05, 0.35, dot(vN, normalize(cameraPosition)));
