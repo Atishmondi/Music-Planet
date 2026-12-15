@@ -54,12 +54,12 @@ function setFlying(on) {
   if (!on) controls.update();
   document.activeElement?.blur(); // so arrows and Space fly instead of moving the slider or pressing buttons
   $('fly').textContent = on ? 'Land' : 'Fly';
-  $('climb').hidden = !on;
+  $('climb').hidden = $('steer').hidden = !on;
   $('hint').textContent = on ? 'W/S or ↑/↓ speed · A/D or ←/→ turn · Space/E up · Shift/Q down · Esc to land' : ORBIT_HINT;
 }
 $('fly').onclick = () => setFlying(!fly.on);
-// Hold-to-climb buttons for mouse and touch.
-for (const b of document.querySelectorAll('#climb button')) {
+// Hold-to-fly buttons for mouse and touch (climb on the right, steer on the left).
+for (const b of document.querySelectorAll('#climb button, #steer button')) {
   b.onpointerdown = (e) => { fly.key(b.dataset.key, true); try { b.setPointerCapture(e.pointerId); } catch {} }; // capture: release still lands if the finger slides off
   b.onpointerup = b.onpointercancel = () => fly.key(b.dataset.key, false);
   b.oncontextmenu = (e) => e.preventDefault(); // long press on phones

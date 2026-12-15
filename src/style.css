@@ -17,8 +17,12 @@ button:focus-visible, .button:focus-within { outline: 2px solid #8fb4ff; outline
 body[data-look="neon"] { background: radial-gradient(ellipse at 70% 20%, #5a1470 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #0d4a6a 0%, transparent 50%), #05031a; }
 body[data-look="candy"] { background: radial-gradient(ellipse at 70% 20%, #8a5aa8 0%, transparent 55%), radial-gradient(ellipse at 15% 85%, #3f7fa8 0%, transparent 50%), #2a2350; }
 .climb { position: fixed; right: 24px; bottom: 56px; display: flex; flex-direction: column; gap: 10px; }
-.climb .button { width: 56px; height: 56px; padding: 0; font-size: 20px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); touch-action: none; user-select: none; -webkit-user-select: none; }
-.climb[hidden] { display: none; }
+.climb[hidden], .steer[hidden] { display: none; }
+.steer { position: fixed; left: 24px; bottom: 56px; display: grid; grid-template-columns: repeat(3, 56px); gap: 10px; }
+.steer .fwd { grid-column: 2; }
+.steer .button:not(.fwd) { grid-row: 2; }
+.steer .button, .climb .button { width: 56px; height: 56px; padding: 0; font-size: 20px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); touch-action: none; user-select: none; -webkit-user-select: none; }
+.steer .button:active { background: #ffffffe0; color: #1c1b3a; }
 .climb .button:active { background: #ffffffe0; color: #1c1b3a; }
 .hint { position: fixed; bottom: 16px; width: 100%; text-align: center; margin: 0; color: #9aa2cc; font-size: 13px; }
 .drop { position: fixed; inset: 16px; border: 2px dashed #8fb4ff; border-radius: 16px; display: none; place-items: center; font-size: 24px; background: #03040acc; }
@@ -52,4 +56,6 @@ button, .button { white-space: nowrap; }
   .panel { top: auto; bottom: 12px; left: 12px; right: 12px; max-width: none; max-height: 42vh; overflow-y: auto; padding: 12px 14px; }
   .panel > p:first-of-type, .hint { display: none; }
   .climb { right: 12px; bottom: calc(42vh + 24px); }
+  .steer { left: 12px; bottom: calc(42vh + 24px); grid-template-columns: repeat(3, 52px); gap: 8px; }
+  .steer .button, .climb .button { width: 52px; height: 52px; }
 }
