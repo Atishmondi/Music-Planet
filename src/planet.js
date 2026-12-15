@@ -247,7 +247,7 @@ void main() {
   vec3 cu = abs(cc.x) > 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), cv = abs(cc.z) > 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
   float blk = ${STEP} * uAmp, tall = max(1.0, floor(aScale.y / blk + 0.5)) * blk * show * clamp(rv, 0.0, 1.3);
   vec3 cd = normalize(cc + (position.x * cu + position.z * cv) * 0.8 / BLOCKS);
-  wp = cd * (radiusAt(h) + position.y * tall);
+  wp = cd * (radiusAt(h) + position.y * tall) * step(0.5, show) * step(0.01, rv); // hidden towers collapse to a point, not a flat square on the ground
   vN = normalize(mat3(modelMatrix) * (cu * normal.x + d * normal.y + cv * normal.z));` : ''}
   vCol = aColor; vLocal = position; vUpW = normalize(mat3(modelMatrix) * d);
   float since = fract(uProgress - uv2.x);
@@ -261,6 +261,7 @@ uniform vec3 uSun, cShade, cSky, cWindow, cTrunk, cLeaf; uniform float uFlash, u
 varying vec3 vN, vCol, vLocal, vW, vUpW; varying float vFresh;
 void main() {
   vec3 n = normalize(vN), V = normalize(cameraPosition - vW);
+  ${kind === 'tree' ? 'n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, V) < 0.0) n = -n; // flat cube faces, straight from the surface' : ''}
   ${kind === 'palm' ? '// Foliage: bend normals toward the sky so each clump lights as one soft mass, not dark crumbs from orbit.\n  n = normalize(n + normalize(vUpW) * 2.0);' : ''}
   ${kind !== 'building'
     ? `vec3 col = vLocal.y < ${trunkTop.toFixed(2)} ? cTrunk : mix(vCol, cLeaf * (0.6 + 0.6 * vCol.g), uLeafMix);`
