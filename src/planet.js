@@ -13,16 +13,16 @@ export const LOOKS = {
     bloom: [0.45, 0.9, 0.3], flower: [1, 0.62, 0.8], ice: [0.72, 0.9, 0.98], tropic: [0.2, 0.85, 0.7], leafMix: 0, night: 0,
   },
   neon: {
-    deep: [0.04, 0.02, 0.2], shallow: [0.1, 0.25, 0.85], lagoon: [0.2, 1, 0.95], sand: [1, 0.35, 0.75], grass: [0.16, 0.14, 0.45], forest: [0.26, 0.1, 0.55],
+    deep: [0.02, 0.01, 0.12], shallow: [0.06, 0.1, 0.45], lagoon: [0.15, 0.95, 0.9], sand: [1, 0.35, 0.75], grass: [0.16, 0.14, 0.45], forest: [0.26, 0.1, 0.55],
     rock: [0.1, 0.75, 0.95], snow: [1, 0.95, 0.55], leaf: [0.2, 1, 0.75], trunk: [0.9, 0.3, 1], window: [0.35, 1, 0.95],
     shade: [0.25, 0.12, 0.6], sky: [1, 0.3, 0.9], rim: [1, 0.35, 0.95], cloud: [0.75, 0.6, 1],
     bloom: [0.55, 0.15, 0.75], flower: [1, 0.95, 0.3], ice: [0.4, 0.95, 1], tropic: [0.1, 0.9, 0.6], leafMix: 0.85, night: 0.7,
   },
   candy: {
-    deep: [0.35, 0.55, 1], shallow: [0.5, 0.88, 1], lagoon: [0.75, 1, 0.95], sand: [1, 0.93, 0.78], grass: [1, 0.72, 0.84], forest: [0.95, 0.55, 0.75],
-    rock: [0.62, 0.78, 1], snow: [1, 1, 1], leaf: [1, 0.48, 0.68], trunk: [1, 0.95, 0.98], window: [1, 0.95, 0.6],
+    deep: [0.25, 0.48, 1], shallow: [0.4, 0.85, 1], lagoon: [0.75, 1, 0.95], sand: [1, 0.93, 0.78], grass: [1, 0.6, 0.78], forest: [0.92, 0.42, 0.68],
+    rock: [0.62, 0.78, 1], snow: [1, 1, 1], leaf: [0.5, 0.95, 0.78], trunk: [1, 0.95, 0.98], window: [1, 0.95, 0.6],
     shade: [0.78, 0.58, 0.92], sky: [1, 0.72, 0.9], rim: [1, 0.85, 0.95], cloud: [1, 0.96, 1],
-    bloom: [0.7, 0.95, 0.65], flower: [1, 1, 1], ice: [0.78, 0.85, 1], tropic: [0.6, 1, 0.85], leafMix: 0.8, night: 0,
+    bloom: [0.86, 0.7, 1], flower: [1, 1, 1], ice: [0.78, 0.85, 1], tropic: [1, 0.78, 0.55], leafMix: 0.8, night: 0,
   },
 };
 const ROOFS = [[1, 0.35, 0.35], [0.25, 0.55, 1], [1, 0.75, 0.2], [0.6, 0.35, 0.95], [0.2, 0.75, 0.6]];
@@ -325,7 +325,7 @@ export function createPlanet() {
         Array.isArray(v) ? u.value.setRGB(...v) : (u.value = v);
       }
     },
-    // Ground radius (planet's own units, before the pulse) under each direction, up to 8 at once.
+    // Ground radius (planet's own units, before the pulse) under each direction, buildings included, up to 8 at once.
     groundAt(renderer, dirs) {
       dirs.forEach((d, i) => probeDir.set([d.x, d.y, d.z], i * 3));
       probeGeo.attributes.position.needsUpdate = true;
@@ -335,7 +335,16 @@ export function createPlanet() {
       renderer.render(probeScene, probeCam);
       renderer.readRenderTargetPixels(probeRT, 0, 0, PROBE, 1, probePx);
       renderer.setRenderTarget(prev);
-      return dirs.map((_, i) => 1 + Math.max((probePx[i * 4] + probePx[i * 4 + 1] / 255) / 255, 0.18) * uniforms.uAmp.value);
+      return dirs.map((d, i) => {
+        const h = (probePx[i * 4] + probePx[i * 4 + 1] / 255) / 255;
+        let top = 0;
+        // Buildings count as ground too, so the flyer goes over them (same show rule as the shader).
+        if (h > 0.2 && h < 0.45) for (let k = 0; k < bGeo.instanceCount; k++) {
+          const dx = d.x - bDir[k * 3], dy = d.y - bDir[k * 3 + 1], dz = d.z - bDir[k * 3 + 2], reach = bScale[k * 3] * 0.9 + 0.012;
+          if (dx * dx + dy * dy + dz * dz < reach * reach) top = Math.max(top, bScale[k * 3 + 1]);
+        }
+        return 1 + Math.max(h, 0.18) * uniforms.uAmp.value + top;
+      });
     },
     setData(d) {
       // analyze stores time-major (c * BANDS + b); the texture wants one row per band.

@@ -241,6 +241,10 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  // Tall screens: widen the view so the planet fits across, not just top to bottom.
+  camera.fov = w < h ? Math.min(75, 2 * Math.atan(Math.tan(Math.PI / 8) * h / w) * 180 / Math.PI) : 45;
+  // Narrow screens: the panel sits at the bottom, so draw the planet higher up.
+  if (w < 600) camera.setViewOffset(w, h, 0, h * 0.18, w, h); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
@@ -298,7 +302,8 @@ $('save').addEventListener('click', async () => {
   const src = renderer.domElement, out = document.createElement('canvas');
   out.width = src.width; out.height = src.height;
   const g = out.getContext('2d'), bg = g.createRadialGradient(out.width * 0.2, out.height, 0, out.width * 0.5, out.height * 0.5, out.width * 0.8);
-  bg.addColorStop(0, '#1d4f6e'); bg.addColorStop(1, '#241a4d');
+  const [c0, c1] = { neon: ['#0d4a6a', '#1a0630'], candy: ['#3f7fa8', '#4a3270'] }[document.body.dataset.look] || ['#1d4f6e', '#241a4d'];
+  bg.addColorStop(0, c0); bg.addColorStop(1, c1);
   g.fillStyle = bg; g.fillRect(0, 0, out.width, out.height);
   g.drawImage(src, 0, 0);
   const fs = Math.round(out.height * 0.03);
