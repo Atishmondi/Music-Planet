@@ -1,37 +1,61 @@
-# 🌍 Music Planet
+<p align="center">
+  <a href="https://atishmondi.github.io/Music-Planet/"><img src="docs/look-natural.jpg" width="360" alt="A green and blue planet with mountains, cities and clouds, grown from the demo song"></a>
+</p>
 
-**Drop in a song and watch it grow its own 3D planet.**
+<h1 align="center">Music Planet</h1>
 
-### ▶️ [Play it now: atishmondi.github.io/Music-Planet](https://atishmondi.github.io/Music-Planet/)
+<p align="center">Drop in a song and watch it grow its own planet.</p>
 
-No install and no sign-up. It works in any modern browser.
+<p align="center">
+  <a href="https://atishmondi.github.io/Music-Planet/"><b>Play in your browser →</b></a><br>
+  <sub>No install, no sign-up</sub>
+</p>
 
-[![Music Planet screenshot](docs/screenshot.jpg)](https://atishmondi.github.io/Music-Planet/)
+<br>
 
-## How it works
+## What the song becomes
 
-Every song makes a different world:
+The planet listens to the whole track, then builds the world out of what it heard.
 
 | In the song | On the planet |
 |---|---|
 | Loud parts | Mountains |
-| Bass | The planet pulses |
+| Bass | The planet pulses with it |
 | Drum hits | Cities |
-| Choruses and drops | Marked on the timeline, so you can jump to them |
+| Verses, choruses and drops | Marks on the timeline you can jump to |
 
-## What you can do
+The demo song, for example, comes back as:
 
-- **Play** the demo song, or **Choose a song** of your own (MP3, WAV and so on)
-- Switch the look: **Natural**, **Neon** or **Candy**
-- **Fly** low over the planet: W/S for speed, A/D to turn, Space/E to go up, Shift/Q to go down, F or Esc to land
-- **Save picture** of your planet
-- **Share link**: anyone can open it and spin your planet in 3D
+| What we heard | |
+|---|--:|
+| Tempo | 128 BPM |
+| Drum hits | 256 |
+| Energy | laid-back |
+| Choruses | 2 |
+| First drop | 0:26 |
 
-🔒 **Your song stays on your computer.** Everything runs in your browser. Nothing is uploaded, and shared links hold only the planet, not the song.
+## Three looks
 
-## For developers
+<table>
+  <tr>
+    <td align="center"><img src="docs/look-natural.jpg" width="240" alt="Natural look: green land and blue sea"><br><sub>Natural</sub></td>
+    <td align="center"><img src="docs/look-neon.jpg" width="240" alt="Neon look: violet land with glowing cyan coasts"><br><sub>Neon</sub></td>
+    <td align="center"><img src="docs/look-candy.jpg" width="240" alt="Candy look: pink land and pale blue sea"><br><sub>Candy</sub></td>
+  </tr>
+</table>
 
-You only need this to change the code. Playing needs none of it.
+## Things to try
+
+- **Choose a song** of your own, or press **Play** to hear the demo
+- **Fly** low over the surface: <kbd>W</kbd> <kbd>S</kbd> speed, <kbd>A</kbd> <kbd>D</kbd> turn, <kbd>Space</kbd> up, <kbd>Shift</kbd> down, <kbd>F</kbd> or <kbd>Esc</kbd> to land
+- **Save picture** to keep a poster of your planet
+- **Share link** to send a planet anyone can spin in 3D
+
+Your song stays on your computer. The listening happens in your browser, nothing is uploaded, and a shared link carries the planet without the song.
+
+## Run it locally
+
+Only needed if you want to change the code.
 
 ```bash
 npm install
@@ -39,10 +63,8 @@ npm run dev     # http://localhost:5173
 npm test
 ```
 
-Every push to `main` runs the tests, builds the game and publishes it to GitHub Pages.
+Every push to `main` runs the tests, builds the site and publishes it to GitHub Pages. Built with [Vite](https://vitejs.dev) and [three.js](https://threejs.org).
 
-Built with [Vite](https://vitejs.dev) and [three.js](https://threejs.org).
+<br>
 
----
-
-Made by Atish
+<p align="center"><sub>Made by Atish</sub></p>
