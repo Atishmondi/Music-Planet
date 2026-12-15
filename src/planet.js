@@ -56,11 +56,18 @@ float terrainH(vec3 p, vec2 uv, float reveal) {
   float song = (0.3 * s0 + 0.175 * (s1 + s2 + s3 + s4)) * reveal * pole;
   // Big smooth continent shapes; the song raises them, so loud parts become land.
   float continent = smoothstep(0.3, 0.7, fbm(p * 1.3 + 21.0));
-  float h = 0.05 + 0.22 * continent * reveal + 0.6 * song + (fbm(p * 2.5) - 0.5) * 0.06;
+  // Wider neighbourhood (about 15 s and a wide pitch range): mountains mark moments that stand out
+  // from it, so an evenly loud chorus grows green hills, not one giant snowy block.
+  float wide = 0.0;
+  for (int i = -2; i <= 2; i++) for (int j = -1; j <= 1; j++)
+    wide += texture2D(uHeight, vec2(look.x + float(i) * 0.03, clamp(look.y + float(j) * 0.2, 0.0, 1.0))).r;
+  wide = wide / 15.0 * reveal * pole;
+  float peak = max(song - wide, 0.0);
+  float h = 0.05 + 0.22 * continent * reveal + 0.38 * song + (fbm(p * 2.5) - 0.5) * 0.06;
   h = max(h, smoothstep(0.53, 0.62, fbm(p * 4.0 + 11.0)) * 0.3 * reveal); // small sandy islands in every sea
   float land = smoothstep(0.24, 0.36, h); // flat band near the sea stays beach
   h += land * fbm(p * 8.0) * 0.18;                              // rounded toy lumps, only upward so no holes
-  h += smoothstep(0.2, 0.6, song) * pow(fbm(p * 4.0 + 3.0), 1.3) * (1.1 + 0.6 * uRough); // chunky mountain ranges
+  h += (smoothstep(0.02, 0.2, peak) * 0.8 + smoothstep(0.5, 0.9, song) * 0.25) * pow(fbm(p * 4.0 + 3.0), 1.3) * (1.0 + 0.6 * uRough); // mountain ranges at standout moments
   return clamp(h, 0.0, 1.0);
 }
 float radiusAt(float h) { return 1.0 + max(h, SEA) * uAmp; }
