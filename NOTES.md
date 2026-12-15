@@ -44,3 +44,5 @@ Opening screen polish, timeline slider, seam/city polish, mouse orbit tuning, ba
 - Drops were barely above chance: 57% (34/60). Rule now: a drop is the chorus landing, so a bass return is kept only within 8 s of a chorus start and snapped to it: 85% (11/13). Fewer drops (about half the songs get none) but almost no wrong ones.
 - Tried and dropped: keeping the drop at its own time when 4-8 s from the chorus start (69%).
 - Caveat: the first repeated line is often the pre-chorus, so this checks "in the repeated part", not the exact chorus start.
+- Tried and dropped (Dec 15): labelling repeats by moment-by-moment similarity along the best-aligned diagonal of the self-similarity matrix (time-lag repetition, as in Goto's RefraiD) instead of each part's average sound. Recall 49% -> 51-52%, but chorus precision fell from 81% to 70-73% at cutoffs 0.4-0.6 (81% only at 0.7, with no recall gain). Not shipped.
+- The recall ceiling is low with this reference: songs have 3-6 repeated lyric blocks (pre-chorus, hook, post-chorus), and one chorus label can't hit them all. Typical miss: the last chorus gets labelled "break" (KISS N TELL 117-149 s).
