@@ -38,17 +38,16 @@ export function buildTrack(d, groundAt) {
   const c = lats.map((lat, k) => dirAt(k / n, lat));
   const t = c.map((_, k) => c[(k + 1) % n].clone().sub(c[(k - 1 + n) % n]).normalize());
   const s = c.map((ck, k) => new THREE.Vector3().crossVectors(t[k], ck).normalize()); // to the right
-  // Highest ground across the track's width at each sample (left edge, middle, right edge).
-  const probes = c.flatMap((ck, k) => [ck, ck.clone().addScaledVector(s[k], -SIN_HALF).normalize(), ck.clone().addScaledVector(s[k], SIN_HALF).normalize()]);
+  // Highest ground across the track's width at each sample (5 probes edge to edge).
+  const across = [-1, -0.5, 0, 0.5, 1], probes = c.flatMap((ck, k) => across.map((a) => ck.clone().addScaledVector(s[k], a * SIN_HALF).normalize()));
   const hs = [];
   for (let i = 0; i < probes.length; i += 8) hs.push(...groundAt(probes.slice(i, i + 8)));
-  const ground = c.map((_, k) => Math.max(hs[k * 3], hs[k * 3 + 1], hs[k * 3 + 2]));
-  // Gate height: clear of everything within a gate's spacing, so a ring never sits in a tower.
-  const span = Math.ceil(n / GATES / 2), alt = ground.map((_, k) => {
-    let m = 0;
-    for (let j = -span; j <= span; j++) m = Math.max(m, ground[(k + j + n) % n]);
-    return m + RING + 0.012;
-  });
+  const ground = c.map((_, k) => Math.max(...hs.slice(k * 5, k * 5 + 5)));
+  // Track height: the highest ground nearby, then smoothed so rails and rings glide instead of stepping.
+  // Smoothing over no more than the max window keeps every point at or above its own ground.
+  const w = Math.ceil(n / GATES), wrap = (a, k) => a[(k + n) % n];
+  const peak = ground.map((_, k) => { let m = 0; for (let j = -w; j <= w; j++) m = Math.max(m, wrap(ground, k + j)); return m; });
+  const alt = peak.map((_, k) => { let sum = 0; for (let j = -w; j <= w; j++) sum += wrap(peak, k + j); return sum / (2 * w + 1) + RING + 0.015; });
   // Gates 1..GATES-1 along the lap, then the finish back at the start line.
   const gates = [];
   for (let g = 1; g <= GATES; g++) { const k = (g * n / GATES) % n; gates.push({ k, pos: c[k].clone().multiplyScalar(alt[k]), tan: t[k].clone() }); }
@@ -107,23 +106,33 @@ export function trackMeshes(track) {
     group.add(m);
     return m;
   });
-  const n = track.c.length;
+  // Side rails: a slim glowing band at ring height on each edge, two bright lines with a faint haze between.
+  // Only a band is drawn; the wall itself holds at any height.
+  const n = track.c.length, railMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(0x5fd4ff) } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vUv; uniform vec3 uColor;
+      void main() {
+        float y = vUv.y, mid = smoothstep(0.0, 0.3, y) * smoothstep(1.0, 0.7, y);
+        float rails = smoothstep(0.09, 0.0, abs(y - 0.1)) + smoothstep(0.09, 0.0, abs(y - 0.9));
+        float a = rails * 0.9 + mid * 0.035;
+        gl_FragColor = vec4(uColor, a);
+      }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
   for (const sign of [-1, 1]) {
-    const wall = new Float32Array((n + 1) * 6), edge = new Float32Array((n + 1) * 3);
+    const pos = new Float32Array((n + 1) * 6), uv = new Float32Array((n + 1) * 4), idx = [];
     for (let k = 0; k <= n; k++) {
-      const i = k % n, dir = track.c[i].clone().addScaledVector(track.s[i], sign * SIN_HALF).normalize(), top = track.alt[i] + 0.05;
-      wall.set([...dir.clone().multiplyScalar(1).toArray(), ...dir.clone().multiplyScalar(top).toArray()], k * 6);
-      edge.set(dir.clone().multiplyScalar(top).toArray(), k * 3);
+      const i = k % n, dir = track.c[i].clone().addScaledVector(track.s[i], sign * SIN_HALF).normalize(), r = track.alt[i];
+      pos.set([...dir.clone().multiplyScalar(r - RING - 0.006).toArray(), ...dir.clone().multiplyScalar(r + RING + 0.006).toArray()], k * 6);
+      uv.set([k * 0.25, 0, k * 0.25, 1], k * 4);
     }
-    const idx = [];
     for (let k = 0; k < n; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(wall, 3));
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setIndex(idx);
-    group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x5fd4ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })));
-    const eg = new THREE.BufferGeometry();
-    eg.setAttribute('position', new THREE.BufferAttribute(edge, 3));
-    group.add(new THREE.Line(eg, new THREE.LineBasicMaterial({ color: 0x9fe6ff })));
+    group.add(new THREE.Mesh(g, railMat));
   }
   // Next gate bright and big, passed ones faint.
   const show = (next) => rings.forEach((m, i) => { m.material.opacity = i < next ? 0.15 : 1; m.scale.setScalar(i === next ? 1.15 : 1); });
