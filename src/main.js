@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { analyze } from './analyze.js';
 import { createPlanet } from './planet.js';
 import { createFlyer } from './fly.js';
+import { buildTrack, trackMeshes, keepOnTrack, createLap, PENALTY } from './race.js';
 import { makeDemo, toWav, DEMO_RATE } from './demo.js';
 import { encodePlanet, decodePlanet } from './share.js';
 import './style.css';
@@ -55,6 +56,7 @@ for (const b of document.querySelectorAll('[data-look]')) b.onclick = () => {
 const fly = createFlyer({ camera, group: planet.group, groundAt: (dirs) => planet.groundAt(renderer, dirs) });
 function setFlying(on) {
   if (on === fly.on) return;
+  if (!on) endRace();
   on ? fly.enter() : fly.exit();
   controls.enabled = !on;
   if (!on) controls.update();
@@ -82,6 +84,53 @@ addEventListener('pointerup', () => { drag = null; });
 let unlockedAt = -1e9;
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) unlockedAt = performance.now(); });
 $('fly').onclick = () => setFlying(!fly.on);
+
+// Race: one lap through gates built from this song's world, with the song playing. Side walls keep you on the track.
+let race = null;
+const COUNT = 3, clock2 = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+function raceMsg(text, ms) {
+  $('racemsg').textContent = text; $('racemsg').hidden = !text;
+  clearTimeout(raceMsg.t);
+  if (ms) raceMsg.t = setTimeout(() => { $('racemsg').hidden = true; }, ms);
+}
+function startRace() {
+  if (!data) return;
+  endRace();
+  if (!fly.on) setFlying(true);
+  planet.uniforms.uProgress.value = 1; // probe the finished world
+  const track = buildTrack(data, (dirs) => planet.groundAt(renderer, dirs)), meshes = trackMeshes(track);
+  planet.group.add(meshes.group);
+  fly.place(track.start.pos, track.start.fwd);
+  fly.bound = (p) => keepOnTrack(track, p);
+  race = { data, track, meshes, lap: createLap(track), count: COUNT };
+  audio.pause(); audio.currentTime = 0;
+  $('racehud').hidden = false; $('race').textContent = 'Restart';
+  raceMsg(String(COUNT));
+}
+function endRace() {
+  if (!race) return;
+  planet.group.remove(race.meshes.group); race.meshes.dispose();
+  fly.bound = null; race = null;
+  audio.pause();
+  $('racehud').hidden = true; $('race').textContent = 'Race'; raceMsg('');
+}
+function updateRace(dt) {
+  if (race.data !== data) return endRace(); // a new song was loaded
+  const { lap, track } = race;
+  if (race.count > 0) {
+    race.count -= dt;
+    if (race.count <= 0) { raceMsg('GO!', 700); audio.currentTime = 0; audio.play().catch(() => {}); }
+    else raceMsg(String(Math.ceil(race.count)));
+  } else {
+    const ev = lap.update(dt, fly.where());
+    if (ev === 'miss') raceMsg(`Missed +${PENALTY}s`, 900);
+    if (ev) race.meshes.show(lap.next);
+    if (ev === 'finish') raceMsg(`Finished ${clock2(lap.total())}${lap.missed ? ` (${lap.missed} missed, +${lap.missed * PENALTY}s)` : ''}. R to race again, F to land`);
+  }
+  $('racetime').textContent = clock2(lap.total());
+  $('racegates').textContent = `${lap.next}/${track.gates.length}`;
+}
+$('race').onclick = (e) => { startRace(); e.currentTarget.blur(); };
 // Hold-to-fly buttons for mouse and touch (climb on the right, steer on the left).
 for (const b of document.querySelectorAll('#climb button, #steer button')) {
   b.onpointerdown = (e) => { fly.key(b.dataset.key, true); try { b.setPointerCapture(e.pointerId); } catch {} }; // capture: release still lands if the finger slides off
@@ -99,6 +148,7 @@ addEventListener('keydown', (e) => {
   // A control the user moved focus to (Tab, or a click on Play mid-flight) keeps its own keys.
   if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) && !e.target.closest('#climb, #steer') && e.code !== 'KeyF') return;
   if (fly.key(e.code, true)) { e.preventDefault(); return; }
+  if (e.code === 'KeyR' && !e.repeat && !typing && fly.on && data) { startRace(); return; }
   if (e.code === 'KeyF' && !e.repeat && !typing) setFlying(!fly.on);
 });
 addEventListener('keyup', (e) => { if (fly.key(e.code, false)) e.preventDefault(); }); // Firefox presses a focused button on Space keyup
@@ -299,11 +349,11 @@ renderer.setAnimationLoop(() => {
   u.uTime.value += dt * motion;
   planet.cloudUniforms.uTime.value += dt * motion;
   let flashTarget = 0;
-  if (data && !grown && audio.duration) {
+  if (data && (!grown || race) && audio.duration) {
     const p = Math.min(1, audio.currentTime / audio.duration), fi = Math.floor(audio.currentTime * data.frameRate);
-    u.uProgress.value = p;
+    u.uProgress.value = race ? 1 : p; // racing keeps the finished world while the song plays
     // Turn the planet so the part now playing faces the camera.
-    spin = Math.PI / 2 - p * Math.PI * 2;
+    if (!race) spin = Math.PI / 2 - p * Math.PI * 2;
     const target = audio.paused ? 0 : data.bass[fi] || 0;
     pulse += (target - pulse) * 0.35;
     flashTarget = audio.paused || calm.matches ? 0 : data.drums[fi] || 0;
@@ -326,7 +376,10 @@ renderer.setAnimationLoop(() => {
   planet.group.rotation.y = spin;
   planet.group.scale.setScalar(1 + 0.035 * pulse * motion);
   planet.group.updateMatrixWorld(true);
-  if (fly.on) fly.update(dt, calm.matches); else controls.update();
+  if (fly.on) fly.update(race?.count > 0 ? 0 : dt, calm.matches); else controls.update(); // frozen during the countdown
+  if (race) updateRace(dt);
+  const canRace = fly.on && !!data && (grown || !!race); // only once the world has finished growing
+  if ($('race').hidden === canRace) $('race').hidden = !canRace;
   // Sun sits over the viewer's right shoulder, so whatever side you orbit to is lit.
   sunDir.copy(camera.position).normalize().applyAxisAngle(camera.up, 0.6).add(camera.up.clone().multiplyScalar(0.35)).normalize();
   planet.uniforms.uSun.value.copy(sunDir);

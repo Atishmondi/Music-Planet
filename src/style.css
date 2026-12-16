@@ -76,3 +76,9 @@ button, .button { white-space: nowrap; }
 .crosshair { position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; pointer-events: none; mix-blend-mode: difference;
   background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; }
 .crosshair[hidden] { display: none; }
+.racehud { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; padding: 8px 18px; border-radius: 14px; background: #0b0d22b0;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #fff; font: 600 20px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; }
+.racehud #racegates { color: #ffc53d; }
+.racemsg { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); margin: 0; max-width: 90vw; text-align: center; color: #fff; font-size: 34px; font-weight: 700;
+  text-shadow: 0 2px 12px #000a; pointer-events: none; }
+.racehud[hidden], .racemsg[hidden] { display: none; }

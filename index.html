@@ -16,6 +16,7 @@
       <button id="link" class="button" title="Copy a link anyone can open to spin your planet in 3D. The song itself is not in it.">Share link</button>
       <a id="own" class="button" href="./" hidden>Make your own</a>
       <button id="fly" class="button" title="Fly in first person (F)">Fly</button>
+      <button id="race" class="button" title="Race one lap through the gates (R)" hidden>Race</button>
     </div>
     <div class="looks" role="group" aria-label="World">
       <button class="button" data-world="blocks" aria-pressed="true">Blocks</button>
@@ -46,7 +47,9 @@
   </div>
   <p class="credit">Made by Atish</p>
   <p id="keys" class="keys"><span><kbd>Drag</kbd> spin</span><span><kbd>Scroll</kbd> zoom</span><span><kbd>F</kbd> fly</span></p>
-  <p id="flykeys" class="keys" hidden><span><kbd>Click</kbd> look around</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> boost</span><span><kbd>E</kbd> up</span><span><kbd>Q</kbd> down</span><span><kbd>Esc</kbd> free mouse</span><span><kbd>F</kbd> land</span></p>
+  <p id="flykeys" class="keys" hidden><span><kbd>Click</kbd> look around</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> boost</span><span><kbd>E</kbd> up</span><span><kbd>Q</kbd> down</span><span><kbd>Esc</kbd> free mouse</span><span><kbd>R</kbd> race</span><span><kbd>F</kbd> land</span></p>
+  <div id="racehud" class="racehud" hidden><span id="racetime">0:00.00</span><span id="racegates">0/40</span></div>
+  <p id="racemsg" class="racemsg" role="status" aria-live="polite" hidden></p>
   <div id="crosshair" class="crosshair" aria-hidden="true" hidden></div>
   <div id="climb" class="climb" role="group" aria-label="Height" hidden>
     <button class="button" data-key="KeyE" aria-label="Fly up (hold)">▲</button>

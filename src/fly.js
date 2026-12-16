@@ -18,6 +18,7 @@ export function createFlyer({ camera, group, groundAt }) {
 
   const fly = {
     on: false,
+    bound: null, // optional fn(p): keeps the unit position inside limits (race side walls)
     enter() {
       group.updateMatrixWorld(true);
       const local = group.worldToLocal(camera.position.clone());
@@ -51,6 +52,13 @@ export function createFlyer({ camera, group, groundAt }) {
       return true;
     },
     release() { held.clear(); },
+    // Put the flyer at a local point, facing along fwd (race start line).
+    place(pos, fwd) {
+      p.copy(pos).normalize(); r = pos.length();
+      f.copy(fwd).addScaledVector(p, -fwd.dot(p)).normalize();
+      vel.set(0, 0, 0); vr = 0; pitch = 0;
+    },
+    where() { return p.clone().multiplyScalar(r); }, // local position
     // Mouse or drag movement in pixels: turn left/right, tilt up/down.
     look(dx, dy) {
       if (!fly.on) return;
@@ -74,6 +82,7 @@ export function createFlyer({ camera, group, groundAt }) {
         p.applyAxisAngle(axis, step).normalize();
         f.applyAxisAngle(axis, step);
       }
+      if (fly.bound) fly.bound(p);
       f.addScaledVector(p, -f.dot(p)).normalize();
       vel.addScaledVector(p, -vel.dot(p));
       const g = groundAt([p.clone()])[0];
