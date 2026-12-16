@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // Race track: one lap around the planet, built from the song. Longitude is song time (the same
 // mapping the terrain uses), so the lap runs from the song's start, through every section, back to the start.
-export const SAMPLES = 600, GATES = 40, HALF = 0.07, RING = 0.03, PENALTY = 2;
+export const SAMPLES = 600, GATES = 24, HALF = 0.07, RING = 0.03, PENALTY = 2;
 const TAU = Math.PI * 2, SIN_HALF = Math.sin(HALF);
 
 // Unit direction for song position u (0..1) at latitude lat (radians); matches dirToUv in planet.js.
