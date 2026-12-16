@@ -254,7 +254,7 @@ const SHOW = {
   palm: 'step(SEA + 0.01, h) * step(h, 0.21)',
 };
 const propVS = (kind, trunkTop = 0) => /* glsl */ `
-attribute vec3 aDir, aScale, aColor; uniform float uTime;
+attribute vec3 aDir, aScale, aColor; attribute float aFirst; uniform float uTime;
 varying vec3 vN, vCol, vLocal, vW, vUpW; varying float vFresh;
 ${noise}${terrain}
 void main() {
@@ -263,8 +263,16 @@ void main() {
   vec2 uv2 = dirToUv(d);
   float rv = revealAt(uv2.x);
   float h = terrainH(d, uv2, rv);
-  float show = ${SHOW[kind]};
+  float show = ${SHOW[kind]} * (uBlocky > 0.5 ? aFirst : 1.0); // Blocks: one thing per cell, so nothing overlaps
   vec3 t = normalize(cross(abs(d.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), d)), b = cross(d, t);
+  ${kind === 'tree' || kind === 'palm' ? `if (uBlocky > 0.5) {
+    // Stand in the middle of a block cell, square to the grid, so nothing pokes out of a taller neighbour.
+    d = cellCenter(d); uv2 = dirToUv(d); h = terrainH(d, uv2, rv);
+    show = ${SHOW[kind]} * aFirst;
+    vec3 cc = d / max(abs(d.x), max(abs(d.y), abs(d.z)));
+    vec3 cu = abs(cc.x) > 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    t = normalize(cu - d * dot(cu, d)); b = cross(d, t);
+  }` : ''}
   vec3 lp = position * aScale * show * clamp(rv, 0.0, 1.3);
   ${kind !== 'building' ? 'lp.xz += vec2(sin(uTime * 1.6 + d.x * 40.0), cos(uTime * 1.3 + d.z * 40.0)) * 0.07 * lp.y; // gentle sway' : ''}
   vec3 wp = d * (radiusAt(h) - 0.002) + t * lp.x + d * lp.y + b * lp.z;
@@ -336,6 +344,22 @@ function evenSphere() {
   return mergeVertices(g, 1e-6);
 }
 
+// Which block cell a direction falls in: the same grid as cellCenter in the shader.
+function cellKey(x, y, z) {
+  const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z), m = Math.max(ax, ay, az), n = N_BLOCKS;
+  const [axis, u, v, sg] = ax >= m ? [0, y, z, x] : ay >= m ? [1, x, z, y] : [2, x, y, z];
+  return `${axis}${sg > 0 ? '+' : '-'}${Math.floor(u / m * n)},${Math.floor(v / m * n)}`;
+}
+// 1 for the first instance in its block cell, 0 for the rest, so the Blocks world puts one thing per cell.
+function firstInCell(dirs, count) {
+  const seen = new Set(), out = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const k = cellKey(dirs[i * 3], dirs[i * 3 + 1], dirs[i * 3 + 2]);
+    if (!seen.has(k)) { seen.add(k); out[i] = 1; }
+  }
+  return out;
+}
+
 function dirFromUv(u, v) {
   const phi = u * Math.PI * 2, th = (1 - v) * Math.PI;
   return [-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)];
@@ -375,6 +399,8 @@ export function createPlanet() {
   bGeo.setAttribute('aDir', new THREE.InstancedBufferAttribute(bDir, 3));
   bGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(bScale, 3));
   bGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(bColor, 3));
+  const bFirst = new Float32Array(MAX_BUILDINGS);
+  bGeo.setAttribute('aFirst', new THREE.InstancedBufferAttribute(bFirst, 1));
   bGeo.instanceCount = 0;
   const buildings = new THREE.Mesh(bGeo, new THREE.ShaderMaterial({ uniforms, vertexShader: propVS('building'), fragmentShader: propFS('building') }));
   buildings.frustumCulled = false;
@@ -398,6 +424,7 @@ export function createPlanet() {
     g.setAttribute('aDir', new THREE.InstancedBufferAttribute(new Float32Array(dir), 3));
     g.setAttribute('aScale', new THREE.InstancedBufferAttribute(new Float32Array(scale), 3));
     g.setAttribute('aColor', new THREE.InstancedBufferAttribute(new Float32Array(color), 3));
+    g.setAttribute('aFirst', new THREE.InstancedBufferAttribute(firstInCell(dir, count), 1));
     g.instanceCount = count;
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: propVS(kind, trunkTop), fragmentShader: propFS(kind, trunkTop) }));
     m.frustumCulled = false;
@@ -530,7 +557,8 @@ export function createPlanet() {
         }
       }
       bGeo.instanceCount = n;
-      for (const name of ['aDir', 'aScale', 'aColor']) bGeo.attributes[name].needsUpdate = true;
+      bFirst.set(firstInCell(bDir, n));
+      for (const name of ['aDir', 'aScale', 'aColor', 'aFirst']) bGeo.attributes[name].needsUpdate = true;
     },
   };
 }
