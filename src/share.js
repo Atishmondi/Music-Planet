@@ -27,9 +27,9 @@ async function pipe(bytes, stream) {
 }
 const fromB64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
-export async function encodePlanet(d, title, look) {
+export async function encodePlanet(d, title, look, world = 'blocks') {
   const meta = new TextEncoder().encode(JSON.stringify({
-    v: 1, t: String(title || '').slice(0, 120), l: look, du: d.duration, te: d.tempo, on: d.onsets.length,
+    v: 1, t: String(title || '').slice(0, 120), l: look, w: world, du: d.duration, te: d.tempo, on: d.onsets.length,
     c: { energy: d.character.energy, rough: d.character.rough, density: d.character.density },
     s: d.sections.map((x) => [+x.start.toFixed(1), +x.end.toFixed(1), x.kind]), dr: d.drops.map((t) => +t.toFixed(1)),
   }));
@@ -78,6 +78,7 @@ export async function decodePlanet(code) {
     const c = m.c || {};
     return {
       title: typeof m.t === 'string' ? m.t.slice(0, 120) : '',
+      world: m.w === 'classic' ? 'classic' : 'blocks', // links from before worlds existed open in Blocks
       look: ['natural', 'neon', 'candy', 'persona', 'sekiro', 'wuwa', 'fortnite'].includes(m.l) ? m.l : 'natural',
       data: {
         heights, cities, duration, sections,

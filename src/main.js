@@ -39,6 +39,12 @@ scene.add(planet.group);
 if (import.meta.env.DEV) window.planet = planet; // test handle, dev server only
 
 // Looks: colour and mood only, the planet's shape stays the same.
+// Worlds: the same planet drawn as blocks or as the classic smooth toy planet.
+for (const b of document.querySelectorAll('[data-world]')) b.onclick = () => {
+  planet.setWorld(b.dataset.world);
+  document.body.dataset.world = b.dataset.world;
+  for (const o of document.querySelectorAll('[data-world]')) o.setAttribute('aria-pressed', o === b);
+};
 for (const b of document.querySelectorAll('[data-look]')) b.onclick = () => {
   planet.setLook(b.dataset.look);
   document.body.dataset.look = b.dataset.look;
@@ -337,6 +343,7 @@ async function openShared(code) {
   data = s.data; grown = true;
   planet.setData(data);
   document.querySelector(`[data-look="${s.look}"]`).click();
+  document.querySelector(`[data-world="${s.world}"]`).click();
   $('title').textContent = s.title;
   $('intro').textContent = 'Someone shared their Music Planet with you. Drag to spin it, or fly over it.';
   $('own').hidden = false;
@@ -349,7 +356,7 @@ addEventListener('hashchange', () => location.reload()); // another shared link 
 // Share link: the planet packed into the link (after #, so no server sees it), never the song.
 $('link').addEventListener('click', async () => {
   if (!data || busy) return;
-  const link = encodePlanet(data, $('title').textContent, document.body.dataset.look || 'natural')
+  const link = encodePlanet(data, $('title').textContent, document.body.dataset.look || 'natural', document.body.dataset.world || 'blocks')
     .then((code) => `${location.origin}${location.pathname}#p=${code}`);
   const done = 'Link copied. Anyone who opens it can spin your planet in 3D. The song itself is not in it.';
   try { // Safari only allows a copy started right in the click, so hand it the link as a promise

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { COLS, BANDS, CITY_COLS, CITY_ROWS } from './analyze.js';
 
 // Astro Bot-like toy world: bright, glossy, chunky, rounded. Not realistic.
@@ -65,7 +65,7 @@ float fbm(vec3 p) { return 0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03) + 0.125 * v
 
 // One terrain function shared by the ground, buildings and trees, so things sit exactly on the surface.
 const terrain = /* glsl */ `
-uniform sampler2D uHeight, uSect; uniform float uProgress, uAmp, uRough;
+uniform sampler2D uHeight, uSect; uniform float uProgress, uAmp, uRough, uBlocky; // uBlocky: 1 = Blocks world, 0 = Classic
 const float SEA = 0.18;
 float revealAt(float u) {
   float r = uProgress >= 1.0 ? 1.0 : 1.0 - smoothstep(uProgress - 0.04, uProgress, u);
@@ -90,8 +90,7 @@ vec3 cellCenter(vec3 p) {
   return normalize(s);
 }
 float terrainH(vec3 p, vec2 uv, float reveal) {
-  p = cellCenter(p); // one height per block column
-  uv = dirToUv(p);
+  if (uBlocky > 0.5) { p = cellCenter(p); uv = dirToUv(p); } // one height per block column
   float lat = abs(uv.y * 2.0 - 1.0);
   float pole = 1.0 - smoothstep(0.5, 0.78, lat); // time has no meaning at the poles, keep them calm
   // South = bass, north = highs. Noise wobbles the lookup so land forms continents.
@@ -122,11 +121,26 @@ float terrainH(vec3 p, vec2 uv, float reveal) {
   // Drops become landmark peaks: one tall mountain where the drop lands, mid-latitude.
   float drop = texture2D(uSect, vec2(look.x, 0.5)).g * reveal;
   h += drop * exp(-pow((uv.y - 0.55) / 0.09, 2.0)) * (0.45 + 0.25 * fbm(p * 6.0));
-  if (h > SEA) h = SEA + 0.01 + floor((h - SEA) / STEP + 0.5) * STEP; // terraces; +0.01 keeps the lowest step above water
+  if (uBlocky > 0.5 && h > SEA) h = SEA + 0.01 + floor((h - SEA) / STEP + 0.5) * STEP; // terraces; +0.01 keeps the lowest step above water
   return clamp(h, 0.0, 1.0);
 }
 float radiusAt(float h) { return 1.0 + max(h, SEA) * uAmp; }
 `;
+
+// Classic ground: a smooth, even sphere pushed out to the terrain height.
+const groundClassicVS = /* glsl */ `
+varying float vH, vReveal, vLevel; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
+${noise}${terrain}
+void main() {
+  vec3 dir = normalize(position);
+  vec2 uv0 = dirToUv(dir);
+  float reveal = revealAt(uv0.x);
+  float h = terrainH(dir, uv0, reveal);
+  vH = h; vLevel = h; vReveal = reveal; vUv = uv0; vObj = dir;
+  vPos = (modelMatrix * vec4(dir * radiusAt(h), 1.0)).xyz;
+  vUp = normalize(mat3(modelMatrix) * dir);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
+}`;
 
 // Ground: one radial box per grid cell, from the planet's core up to its terrain height.
 const groundVS = /* glsl */ `
@@ -150,7 +164,7 @@ void main() {
 }`;
 
 const groundFS = /* glsl */ `
-uniform float uTime; uniform sampler2D uCity, uSect;
+uniform float uTime, uBlocky; uniform sampler2D uCity, uSect;
 uniform vec3 uSun, cSky, cTrunk, cDeep, cShallow, cLagoon, cSand, cGrass, cForest, cRock, cSnow, cShade, cRim, cBloom, cFlower, cIce, cTropic;
 varying float vH, vReveal, vLevel; varying vec2 vUv; varying vec3 vPos, vUp, vObj;
 const float SEA = 0.18;
@@ -188,14 +202,25 @@ void main() {
     col = mix(col, cTropic, brk * 0.55);
   }
   // Voxel look: grass blocks get dirt sides with a green lip, cliffs stay stone.
-  float wall = step(0.35, slope) * (sea ? 0.0 : 1.0);
+  float wall = step(0.35, slope) * (sea ? 0.0 : 1.0) * uBlocky;
   float t = fract((vLevel - SEA - 0.01) / ${STEP}); // 0 at the bottom of a terrace step, 1 at its top
   vec3 dirt = mix(vec3(0.47, 0.32, 0.19), cTrunk, 0.3);
-  if (wall > 0.5 && vH < 0.6) col = (t > 0.72 || t < 0.03) ? col : dirt;
+  if (uBlocky < 0.5) { if (!sea && vH < 0.85 && slope > 0.3 && vH > 0.24) col = mix(col, cRock, 0.8); } // Classic: steep slopes are rock
+  else if (wall > 0.5 && vH < 0.6) col = (t > 0.72 || t < 0.03) ? col : dirt;
   else if (wall > 0.5 && vH < 0.85) col = mix(col, cRock, 0.8);
   // City ground: light paving under the buildings.
   if (!sea) col = mix(col, vec3(0.92, 0.9, 0.95), smoothstep(0.1, 0.35, texture2D(uCity, vec2(fract(atan(vObj.z, -vObj.x) / 6.2831853), vUv.y)).r) * vReveal * 0.8);
 
+  if (uBlocky < 0.5) {
+    // Classic: toy plastic shading, punchy light, coloured shadow, glossy highlight, rim.
+    float d = dot(n, uSun);
+    vec3 lit = mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d));
+    vec3 H = normalize(uSun + V);
+    lit += pow(max(dot(n, H), 0.0), sea ? 120.0 : 24.0) * (sea ? 1.0 : 0.3) * smoothstep(0.0, 0.2, d);
+    lit += cRim * smoothstep(0.65, 0.98, 1.0 - max(dot(up, V), 0.0)) * 0.35;
+    gl_FragColor = vec4(lit, 1.0);
+    return;
+  }
   // Pixel texture: 8x8 grain per block face, plus dark outlines around each block top.
   vec3 cb = vObj / max(max(abs(vObj.x), abs(vObj.y)), abs(vObj.z));
   col *= 0.86 + 0.26 * hash(floor(cb * ${BLOCKS} * 8.0 + 0.5));
@@ -225,6 +250,7 @@ void main() {
 const SHOW = {
   building: 'step(SEA + 0.02, h) * step(h, 0.45)',
   tree: 'step(0.27, h) * step(h, 0.53) * step(0.47, fbm(d * 6.0))',
+  puff: 'step(0.27, h) * step(h, 0.53) * step(0.47, fbm(d * 6.0))', // Classic round forest clumps
   palm: 'step(SEA + 0.01, h) * step(h, 0.21)',
 };
 const propVS = (kind, trunkTop = 0) => /* glsl */ `
@@ -232,7 +258,8 @@ attribute vec3 aDir, aScale, aColor; uniform float uTime;
 varying vec3 vN, vCol, vLocal, vW, vUpW; varying float vFresh;
 ${noise}${terrain}
 void main() {
-  vec3 d = ${kind === 'building' ? 'cellCenter(normalize(aDir))' : 'normalize(aDir)'};
+  vec3 d = normalize(aDir);
+  ${kind === 'building' ? 'if (uBlocky > 0.5) d = cellCenter(d); // towers stand on one grid cell' : ''}
   vec2 uv2 = dirToUv(d);
   float rv = revealAt(uv2.x);
   float h = terrainH(d, uv2, rv);
@@ -242,13 +269,13 @@ void main() {
   ${kind !== 'building' ? 'lp.xz += vec2(sin(uTime * 1.6 + d.x * 40.0), cos(uTime * 1.3 + d.z * 40.0)) * 0.07 * lp.y; // gentle sway' : ''}
   vec3 wp = d * (radiusAt(h) - 0.002) + t * lp.x + d * lp.y + b * lp.z;
   vN = normalize(mat3(modelMatrix) * (t * normal.x + d * normal.y + b * normal.z));
-  ${kind === 'building' ? `// Block towers: fill one grid cell, height in whole blocks.
+  ${kind === 'building' ? `if (uBlocky > 0.5) { // Block towers: fill one grid cell, height in whole blocks.
   vec3 cc = d / max(abs(d.x), max(abs(d.y), abs(d.z)));
   vec3 cu = abs(cc.x) > 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), cv = abs(cc.z) > 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
   float blk = ${STEP} * uAmp, tall = max(1.0, floor(aScale.y / blk + 0.5)) * blk * show * clamp(rv, 0.0, 1.3);
   vec3 cd = normalize(cc + (position.x * cu + position.z * cv) * 0.8 / BLOCKS);
   wp = cd * (radiusAt(h) + position.y * tall) * step(0.5, show) * step(0.01, rv); // hidden towers collapse to a point, not a flat square on the ground
-  vN = normalize(mat3(modelMatrix) * (cu * normal.x + d * normal.y + cv * normal.z));` : ''}
+  vN = normalize(mat3(modelMatrix) * (cu * normal.x + d * normal.y + cv * normal.z)); }` : ''}
   vCol = aColor; vLocal = position; vUpW = normalize(mat3(modelMatrix) * d);
   float since = fract(uProgress - uv2.x);
   vFresh = uProgress >= 1.0 ? 0.0 : exp(-since * 50.0);
@@ -257,12 +284,12 @@ void main() {
 }`;
 
 const propFS = (kind, trunkTop = 0) => /* glsl */ `
-uniform vec3 uSun, cShade, cSky, cWindow, cTrunk, cLeaf; uniform float uFlash, uCityGlow, uLeafMix, uNight;
+uniform vec3 uSun, cShade, cSky, cWindow, cTrunk, cLeaf; uniform float uFlash, uCityGlow, uLeafMix, uNight, uBlocky;
 varying vec3 vN, vCol, vLocal, vW, vUpW; varying float vFresh;
 void main() {
   vec3 n = normalize(vN), V = normalize(cameraPosition - vW);
   ${kind === 'tree' ? 'n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, V) < 0.0) n = -n; // flat cube faces, straight from the surface' : ''}
-  ${kind === 'palm' ? '// Foliage: bend normals toward the sky so each clump lights as one soft mass, not dark crumbs from orbit.\n  n = normalize(n + normalize(vUpW) * 2.0);' : ''}
+  ${kind === 'palm' || kind === 'puff' ? '// Foliage: bend normals toward the sky so each clump lights as one soft mass, not dark crumbs from orbit.\n  n = normalize(n + normalize(vUpW) * 2.0);' : ''}
   ${kind !== 'building'
     ? `vec3 col = vLocal.y < ${trunkTop.toFixed(2)} ? cTrunk : mix(vCol, cLeaf * (0.6 + 0.6 * vCol.g), uLeafMix);`
     : 'bool roof = vLocal.y > 0.99; vec3 col = roof ? vCol : vec3(1.0, 0.96, 0.9);'}
@@ -273,6 +300,10 @@ void main() {
   float diff = ${kind === 'palm' ? 'smoothstep(-0.4, 0.6, d)' : 'max(d, 0.0)'} * day;
   vec3 lit = col * (amb + vec3(1.0, 0.95, 0.86) * diff * 0.9);
   lit += pow(max(dot(n, normalize(uSun + V)), 0.0), 30.0) * ${kind !== 'building' ? '0.04' : '0.15'} * step(0.0, d) * day;
+  if (uBlocky < 0.5) { // Classic toy shading; foliage gets a soft, light shadow side
+    lit = ${kind !== 'building' ? 'mix(col * mix(cShade, vec3(1.0), 0.35) * 0.8, col, smoothstep(-0.6, 0.4, d))' : 'mix(col * cShade * 0.6, col, smoothstep(-0.15, 0.35, d))'};
+    lit += pow(max(dot(n, normalize(uSun + V)), 0.0), 30.0) * 0.35 * step(0.0, d);
+  }
   ${kind !== 'building' ? '' : `
   // Windows: a grid on the walls, lit at night and when the song passes.
   vec2 w = abs(vLocal.x) > 0.49 ? vLocal.zy : vLocal.xy;
@@ -297,6 +328,14 @@ function blockColumns() {
   g.instanceCount = cells.length / 3;
   return g;
 }
+// Even sphere for the Classic world (no pinch at the poles), each point stored once to save memory.
+function evenSphere() {
+  const g = new THREE.IcosahedronGeometry(1, 150);
+  g.deleteAttribute('uv');
+  g.deleteAttribute('normal');
+  return mergeVertices(g, 1e-6);
+}
+
 function dirFromUv(u, v) {
   const phi = u * Math.PI * 2, th = (1 - v) * Math.PI;
   return [-Math.cos(phi) * Math.sin(th), Math.cos(th), Math.sin(phi) * Math.sin(th)];
@@ -319,7 +358,7 @@ export function createPlanet() {
   const look = LOOKS.natural;
   const uniforms = {
     uHeight: { value: heightTex }, uCity: { value: cityTex }, uSect: { value: sectTex },
-    uProgress: { value: 1 }, uAmp: { value: 0.15 }, uRough: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uCityGlow: { value: 0.6 },
+    uProgress: { value: 1 }, uAmp: { value: 0.15 }, uRough: { value: 0 }, uBlocky: { value: 1 }, uFlash: { value: 0 }, uTime: { value: 0 }, uCityGlow: { value: 0.6 },
     uSun: { value: new THREE.Vector3(0.75, 0.6, 0.55).normalize() },
   };
   const uName = (k, v) => (Array.isArray(v) ? 'c' : 'u') + k[0].toUpperCase() + k.slice(1);
@@ -327,6 +366,8 @@ export function createPlanet() {
 
   const ground = new THREE.Mesh(blockColumns(), new THREE.ShaderMaterial({ uniforms, vertexShader: groundVS, fragmentShader: groundFS, side: THREE.DoubleSide }));
   ground.frustumCulled = false;
+  const groundClassic = new THREE.Mesh(evenSphere(), new THREE.ShaderMaterial({ uniforms, vertexShader: groundClassicVS, fragmentShader: groundFS }));
+  groundClassic.visible = false;
 
   // Buildings: boxes standing on their base, filled from the city map in setData.
   const bGeo = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
@@ -363,6 +404,11 @@ export function createPlanet() {
     return m;
   };
   const trees = makeTrees(clump, TREES, 11, 0.5);
+  // Classic forest clumps: several overlapping puffs, big enough to read from orbit.
+  const puffs = makeTrees(mergeGeometries([
+    [0, 0.45, 0, 0.5], [0.42, 0.32, 0.1, 0.38], [-0.38, 0.34, -0.15, 0.4], [0.1, 0.3, 0.45, 0.36], [-0.12, 0.28, -0.48, 0.34], [0.05, 0.8, 0, 0.36],
+  ].map(([x, y, z, rad]) => new THREE.SphereGeometry(rad, 14, 10).translate(x, y, z))), TREES, 11, -1, 'puff');
+  puffs.visible = false;
   // Palm trees on beaches: leaning trunk and a fan of flat leaves.
   const leaves = [0, 1, 2, 3, 4].map((i) => new THREE.ConeGeometry(0.12, 0.7, 4).scale(1, 1, 0.35).rotateZ(-1.9).translate(0.32, 1.12, 0).rotateY(i * 1.2566));
   const palm = mergeGeometries([new THREE.CylinderGeometry(0.04, 0.07, 1.1, 6).translate(0, 0.55, 0).rotateZ(0.12), ...leaves].map((g) => g.toNonIndexed()));
@@ -393,7 +439,7 @@ export function createPlanet() {
   }));
 
   const group = new THREE.Group();
-  group.add(ground, buildings, trees, palms, clouds, atmo);
+  group.add(ground, groundClassic, buildings, trees, puffs, palms, clouds, atmo);
 
   // Ground height probe for flying: the same terrain shader, one pixel per asked direction, read back.
   const PROBE = 8, probeRT = new THREE.WebGLRenderTarget(PROBE, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
@@ -413,6 +459,13 @@ export function createPlanet() {
 
   return {
     group, uniforms, cloudUniforms,
+    // World style: 'blocks' (cube columns, realistic light) or 'classic' (smooth toy planet). Same terrain, drawn two ways.
+    setWorld(name) {
+      const blocks = name !== 'classic';
+      uniforms.uBlocky.value = blocks ? 1 : 0;
+      ground.visible = trees.visible = blocks;
+      groundClassic.visible = puffs.visible = !blocks;
+    },
     setLook(name) {
       for (const [k, v] of Object.entries(LOOKS[name] || LOOKS.natural)) {
         const u = uniforms[uName(k, v)];

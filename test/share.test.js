@@ -11,6 +11,8 @@ test('a share link brings back the same planet', async () => {
   const back = await decodePlanet(code);
   assert.equal(back.title, 'Demo <b>song</b>');
   assert.equal(back.look, 'neon');
+  assert.equal(back.world, 'blocks', 'Blocks is the default world');
+  assert.equal((await decodePlanet(await encodePlanet(d, 't', 'neon', 'classic'))).world, 'classic');
   // Heights come back halved in time and in 64 levels: close, not exact (the planet blurs far more than this).
   let err = 0; for (let i = 0; i < d.heights.length; i++) err += Math.abs(back.data.heights[i] - d.heights[i]);
   assert.ok(err / d.heights.length < 6, `mean height error ${err / d.heights.length}`);

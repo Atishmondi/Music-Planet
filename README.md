@@ -34,7 +34,9 @@ The demo song, for example, comes back as:
 | Choruses | 2 |
 | First drop | 0:26 |
 
-## Three looks
+## Two worlds, seven looks
+
+Pick a world: **Blocks** (the default: the planet built from cube columns, block towers and cube trees, in softer, more realistic light) or **Classic** (the smooth toy planet). Every look works in both: Natural, Neon, Candy, Persona 3, Sekiro, WuWa and Fortnite. The pictures below show Classic.
 
 <table>
   <tr>
@@ -47,7 +49,7 @@ The demo song, for example, comes back as:
 ## Things to try
 
 - **Choose a song** of your own, or press **Play** to hear the demo
-- **Fly** low over the surface: <kbd>W</kbd> <kbd>S</kbd> speed, <kbd>A</kbd> <kbd>D</kbd> turn, <kbd>Space</kbd> up, <kbd>Shift</kbd> down, <kbd>F</kbd> or <kbd>Esc</kbd> to land
+- **Fly** in first person: click to look around (or drag on touch), <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> boost, <kbd>E</kbd> up, <kbd>Q</kbd> down, <kbd>Esc</kbd> frees the mouse, <kbd>F</kbd> lands
 - **Share link** to send a planet anyone can spin in 3D
 
 Your song stays on your computer. The listening happens in your browser, nothing is uploaded, and a shared link carries the planet without the song.
