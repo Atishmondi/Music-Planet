@@ -7,56 +7,70 @@
 </head>
 <body>
   <canvas id="scene" aria-label="A 3D planet grown from the song"></canvas>
-  <div class="panel">
-    <h1>Music Planet</h1>
-    <p id="intro">Drop in a song and watch it grow its own planet.</p>
-    <div class="row">
-      <button id="play">Play</button>
-      <label id="choose" class="button">Choose a song<input id="file" type="file" accept="audio/*" hidden /></label>
-      <button id="link" class="button" title="Copy a link anyone can open to spin your planet in 3D. The song itself is not in it.">Share link</button>
-      <a id="own" class="button" href="./" hidden>Make your own</a>
-      <button id="fly" class="button" title="Fly in first person (F)">Fly</button>
-    </div>
-    <div class="looks" role="group" aria-label="World">
-      <button class="button" data-world="blocks" aria-pressed="true">Blocks</button>
-      <button class="button" data-world="classic" aria-pressed="false">Classic</button>
-    </div>
-    <div class="looks" role="group" aria-label="Look">
-      <button class="button" data-look="natural" aria-pressed="true">Natural</button>
-      <button class="button" data-look="neon" aria-pressed="false">Neon</button>
-      <button class="button" data-look="candy" aria-pressed="false">Candy</button>
-      <button class="button" data-look="persona" aria-pressed="false">Persona 3</button>
-      <button class="button" data-look="sekiro" aria-pressed="false">Sekiro</button>
-      <button class="button" data-look="wuwa" aria-pressed="false">WuWa</button>
-      <button class="button" data-look="fortnite" aria-pressed="false">Fortnite</button>
-    </div>
-    <div class="timeline">
-      <div class="track">
-        <input id="time" type="range" min="0" max="1" step="0.1" value="0" aria-label="Song position" disabled />
-        <div id="marks" class="marks" role="group" aria-label="Song sections" hidden></div>
+  <div class="panel" id="panel">
+    <header class="head">
+      <div>
+        <h1>Music Planet</h1>
+        <p id="intro">Drop in a song and watch it grow its own planet.</p>
       </div>
-      <span id="clock" aria-hidden="true">0:00 / 0:00</span>
+      <button id="collapse" class="iconbtn" aria-expanded="true" aria-controls="panelBody" aria-label="Hide panel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+    </header>
+    <div id="panelBody" class="body">
+      <section class="player" aria-label="Player">
+        <div class="nowplaying"><p id="title" class="title"></p><span id="clock" aria-hidden="true">0:00 / 0:00</span></div>
+        <div class="playrow">
+          <button id="play" class="play" aria-label="Play"><svg class="ic i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg><svg class="ic i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg></button>
+          <div class="track">
+            <input id="time" type="range" min="0" max="1" step="0.1" value="0" aria-label="Song position" disabled />
+            <div id="marks" class="marks" role="group" aria-label="Song sections" hidden></div>
+          </div>
+        </div>
+      </section>
+      <div class="actions">
+        <label id="choose" class="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Choose a song<input id="file" class="sr-only" type="file" accept="audio/*" /></label>
+        <button id="link" class="button" title="Copy a link anyone can open to spin your planet in 3D. The song itself is not in it."><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>Share link</button>
+        <a id="own" class="button" href="./" hidden>Make your own</a>
+        <button id="fly" class="button" title="Fly in first person (F)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg><span>Fly</span><kbd>F</kbd></button>
+      </div>
+      <div class="field">
+        <span class="label" id="worldLabel">World</span>
+        <div class="segmented" role="group" aria-labelledby="worldLabel">
+          <button data-world="blocks" aria-pressed="true">Blocks</button>
+          <button data-world="classic" aria-pressed="false">Classic</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label" id="lookLabel">Look</span>
+        <div class="looks" role="group" aria-labelledby="lookLabel">
+        <button class="chip" data-look="natural" aria-pressed="true"><i class="swatch" style="--a:#61db33;--b:#0f5fd9"></i>Natural</button>
+        <button class="chip" data-look="neon" aria-pressed="false"><i class="swatch" style="--a:#ff59bf;--b:#26f2e6"></i>Neon</button>
+        <button class="chip" data-look="candy" aria-pressed="false"><i class="swatch" style="--a:#ff99c7;--b:#66d9ff"></i>Candy</button>
+        <button class="chip" data-look="persona" aria-pressed="false"><i class="swatch" style="--a:#2480c7;--b:#4dd9ff"></i>Persona 3</button>
+        <button class="chip" data-look="sekiro" aria-pressed="false"><i class="swatch" style="--a:#bf2614;--b:#8a7f4c"></i>Sekiro</button>
+        <button class="chip" data-look="wuwa" aria-pressed="false"><i class="swatch" style="--a:#8ccca6;--b:#b3f2fa"></i>WuWa</button>
+        <button class="chip" data-look="fortnite" aria-pressed="false"><i class="swatch" style="--a:#59d91f;--b:#8c66ff"></i>Fortnite</button>
+        </div>
+      </div>
+      <section id="heard" class="heard" aria-labelledby="heardTitle" hidden>
+        <h2 id="heardTitle">What we heard</h2>
+        <dl id="heardList"></dl>
+      </section>
+      <p class="statusrow"><span id="spin" class="spin" hidden aria-hidden="true"></span><span id="status" role="status" aria-live="polite"></span></p>
     </div>
-    <p id="title" class="title"></p>
-    <section id="heard" class="heard" aria-label="What we heard" hidden>
-      <h2>What we heard</h2>
-      <dl id="heardList"></dl>
-    </section>
-    <p class="statusrow"><span id="spin" class="spin" hidden aria-hidden="true"></span><span id="status" role="status" aria-live="polite"></span></p>
   </div>
   <p class="credit">Made by Atish</p>
   <p id="keys" class="keys"><span><kbd>Drag</kbd> spin</span><span><kbd>Scroll</kbd> zoom</span><span><kbd>F</kbd> fly</span></p>
   <p id="flykeys" class="keys" hidden><span><kbd>Click</kbd> look around</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> boost</span><span><kbd>E</kbd> up</span><span><kbd>Q</kbd> down</span><span><kbd>Esc</kbd> free mouse</span><span><kbd>F</kbd> land</span></p>
   <div id="crosshair" class="crosshair" aria-hidden="true" hidden></div>
   <div id="climb" class="climb" role="group" aria-label="Height" hidden>
-    <button class="button" data-key="KeyE" aria-label="Fly up (hold)">▲</button>
-    <button class="button" data-key="KeyQ" aria-label="Fly down (hold)">▼</button>
+    <button class="button" data-key="KeyE" aria-label="Fly up (hold)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+    <button class="button" data-key="KeyQ" aria-label="Fly down (hold)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
   </div>
   <div id="steer" class="steer" role="group" aria-label="Steering" hidden>
-    <button class="button fwd" data-key="KeyW" aria-label="Fly forward (hold)">▲</button>
-    <button class="button" data-key="KeyA" aria-label="Move left (hold)">◀</button>
-    <button class="button" data-key="KeyS" aria-label="Move back (hold)">▼</button>
-    <button class="button" data-key="KeyD" aria-label="Move right (hold)">▶</button>
+    <button class="button fwd" data-key="KeyW" aria-label="Fly forward (hold)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+    <button class="button" data-key="KeyA" aria-label="Move left (hold)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button class="button" data-key="KeyS" aria-label="Move back (hold)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="button" data-key="KeyD" aria-label="Move right (hold)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
   </div>
   <div class="drop">Drop your song</div>
   <script type="module" src="/src/main.js"></script>
