@@ -252,24 +252,44 @@ for (const b of document.querySelectorAll('#climb button, #steer button')) {
   b.oncontextmenu = (e) => e.preventDefault(); // long press on phones
 }
 // About guide: a real modal. Keys behind it do nothing while it is open.
-const guide = $('guide'), card = guide.querySelector('.guide-card');
+const guide = $('guide'), card = guide.querySelector('.guide-card'), aboutBtn = $('about'), hint = $('abouthint');
+const tabs = [...guide.querySelectorAll('[role=tab]')];
+const seen = { get: () => { try { return !!localStorage.getItem('mp-guide-seen'); } catch { return true; } },
+  set: () => { try { localStorage.setItem('mp-guide-seen', '1'); } catch {} } };
+function hideHint() { hint.hidden = true; }
+function pickTab(t, focus) {
+  tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $(x.getAttribute('aria-controls')).hidden = !on; });
+  if (focus) t.focus();
+}
+tabs.forEach((t) => t.addEventListener('click', () => pickTab(t)));
 function openGuide() {
   fly.release(); if (document.pointerLockElement) document.exitPointerLock();
-  guide.hidden = false; card.scrollTop = 0; card.focus();
-  $('about').setAttribute('aria-expanded', 'true');
+  guide.hidden = false; card.scrollTop = 0; card.focus(); hideHint();
+  seen.set(); aboutBtn.classList.remove('nudge');
+  aboutBtn.setAttribute('aria-expanded', 'true');
 }
-function closeGuide() { guide.hidden = true; $('about').setAttribute('aria-expanded', 'false'); $('about').focus(); }
-$('about').onclick = openGuide;
+function closeGuide() { guide.hidden = true; aboutBtn.setAttribute('aria-expanded', 'false'); aboutBtn.focus(); }
+aboutBtn.onclick = openGuide;
+if (!seen.get()) { // first visit: glow until opened once, and a hint that fades on its own or on any click
+  aboutBtn.classList.add('nudge'); hint.hidden = false;
+  setTimeout(hideHint, 8000); addEventListener('pointerdown', hideHint, { once: true, capture: true });
+}
 guide.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeGuide(); });
 guide.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeGuide(); return; } // stop: the page's Esc would also land a flight
+  const i = tabs.indexOf(document.activeElement);
+  if (i >= 0 && /^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) {
+    e.preventDefault();
+    pickTab(tabs[e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length], true);
+    return;
+  }
   if (e.key !== 'Tab') return;
-  const f = [...card.querySelectorAll('button, a[href]')], first = f[0], last = f[f.length - 1];
+  const f = [...card.querySelectorAll('button')].filter((b) => b.tabIndex >= 0 && !b.closest('[hidden]')), first = f[0], last = f[f.length - 1];
   if (e.shiftKey && (document.activeElement === first || document.activeElement === card)) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
 addEventListener('keydown', (e) => {
-  if (!guide.hidden) return; // the guide owns the keyboard (its own handler above runs first)
+  if (!guide.hidden) { if (e.key === 'Escape') closeGuide(); return; } // the guide owns the keyboard; Esc still closes it if focus slipped out
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Escape' && fly.on) {
     // Esc that frees the mouse (browser releases pointer lock) only frees the mouse; the next one lands.
@@ -541,13 +561,6 @@ async function openShared(hash) {
 if (location.hash.startsWith('#p=')) openShared(location.hash.slice(3));
 else loadSong(demoBlob, 'Demo song', false);
 addEventListener('hashchange', () => { if (location.hash.startsWith('#p=')) location.reload(); }); // another shared link pasted into this tab
-// Guide jump links scroll inside the guide without touching the address (which holds share links).
-document.querySelector('.guide-nav')?.addEventListener('click', (e) => {
-  const a = e.target.closest('a[href^="#"]');
-  if (!a) return;
-  e.preventDefault();
-  document.getElementById(a.getAttribute('href').slice(1))?.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
-});
 
 // Share link: the planet packed into the link (after #, so no server sees it), never the song.
 $('link').addEventListener('click', async () => {
