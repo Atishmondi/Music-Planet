@@ -243,7 +243,25 @@ for (const b of document.querySelectorAll('#climb button, #steer button')) {
   b.onpointerup = b.onpointercancel = () => fly.key(b.dataset.key, false);
   b.oncontextmenu = (e) => e.preventDefault(); // long press on phones
 }
+// About guide: a real modal. Keys behind it do nothing while it is open.
+const guide = $('guide'), card = guide.querySelector('.guide-card');
+function openGuide() {
+  fly.release(); if (document.pointerLockElement) document.exitPointerLock();
+  guide.hidden = false; card.scrollTop = 0; card.focus();
+  $('about').setAttribute('aria-expanded', 'true');
+}
+function closeGuide() { guide.hidden = true; $('about').setAttribute('aria-expanded', 'false'); $('about').focus(); }
+$('about').onclick = openGuide;
+guide.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeGuide(); });
+guide.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeGuide(); return; } // stop: the page's Esc would also land a flight
+  if (e.key !== 'Tab') return;
+  const f = [...card.querySelectorAll('button, a[href]')], first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && (document.activeElement === first || document.activeElement === card)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 addEventListener('keydown', (e) => {
+  if (!guide.hidden) return; // the guide owns the keyboard (its own handler above runs first)
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Escape' && fly.on) {
     // Esc that frees the mouse (browser releases pointer lock) only frees the mouse; the next one lands.
@@ -257,7 +275,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR' && !e.repeat && !typing && fly.on && data) { startRace(); return; }
   if (e.code === 'KeyF' && !e.repeat && !typing) setFlying(!fly.on);
 });
-addEventListener('keyup', (e) => { if (fly.key(e.code, false)) e.preventDefault(); }); // Firefox presses a focused button on Space keyup
+addEventListener('keyup', (e) => { if (!guide.hidden) return; if (fly.key(e.code, false)) e.preventDefault(); }); // Firefox presses a focused button on Space keyup
 addEventListener('blur', () => fly.release());
 
 const audio = new Audio();
@@ -515,7 +533,14 @@ async function openShared(hash) {
 }
 if (location.hash.startsWith('#p=')) openShared(location.hash.slice(3));
 else loadSong(demoBlob, 'Demo song', false);
-addEventListener('hashchange', () => location.reload()); // another shared link pasted into this tab
+addEventListener('hashchange', () => { if (location.hash.startsWith('#p=')) location.reload(); }); // another shared link pasted into this tab
+// Guide jump links scroll inside the guide without touching the address (which holds share links).
+document.querySelector('.guide-nav')?.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a) return;
+  e.preventDefault();
+  document.getElementById(a.getAttribute('href').slice(1))?.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
+});
 
 // Share link: the planet packed into the link (after #, so no server sees it), never the song.
 $('link').addEventListener('click', async () => {
