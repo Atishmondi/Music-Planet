@@ -72,6 +72,8 @@ addEventListener('pointermove', (e) => {
   else if (drag) { fly.look((e.clientX - drag.x) * 1.5, (e.clientY - drag.y) * 1.5); drag = { x: e.clientX, y: e.clientY }; }
 });
 addEventListener('pointerup', () => { drag = null; });
+let unlockedAt = -1e9;
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) unlockedAt = performance.now(); });
 $('fly').onclick = () => setFlying(!fly.on);
 // Hold-to-fly buttons for mouse and touch (climb on the right, steer on the left).
 for (const b of document.querySelectorAll('#climb button, #steer button')) {
@@ -81,7 +83,11 @@ for (const b of document.querySelectorAll('#climb button, #steer button')) {
 }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.code === 'Escape' && fly.on) { setFlying(false); e.preventDefault(); return; }
+  if (e.code === 'Escape' && fly.on) {
+    // Esc that frees the mouse (browser releases pointer lock) only frees the mouse; the next one lands.
+    if (!document.pointerLockElement && performance.now() - unlockedAt > 400) setFlying(false);
+    e.preventDefault(); return;
+  }
   const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
   // A control the user moved focus to (Tab, or a click on Play mid-flight) keeps its own keys.
   if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) && !e.target.closest('#climb, #steer') && e.code !== 'KeyF') return;

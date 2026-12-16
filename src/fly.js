@@ -45,7 +45,6 @@ export function createFlyer({ camera, group, groundAt }) {
     // Returns true when the key was used, so the page can stop it scrolling or pressing buttons.
     key(code, down) {
       if (!fly.on) return false;
-      if (code === 'Escape') { if (down) fly.exit(); return true; }
       if (!KEYS[code]) return false;
       down ? held.add(KEYS[code]) : held.delete(KEYS[code]);
       return true;
