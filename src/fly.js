@@ -18,6 +18,7 @@ export function createFlyer({ camera, group, groundAt }) {
 
   const fly = {
     on: false,
+    speed: 1, // multiplier the race sets from the music
     bound: null, // optional fn(p): keeps the unit position inside limits (race side walls)
     enter() {
       group.updateMatrixWorld(true);
@@ -77,7 +78,7 @@ export function createFlyer({ camera, group, groundAt }) {
       side.crossVectors(f, p).normalize(); // right
       // Steady speed with a quick start and stop, the way creative flight feels.
       want.copy(f).multiplyScalar(has('fwd') - has('back')).addScaledVector(side, has('right') - has('left'));
-      if (want.lengthSq() > 0) want.normalize().multiplyScalar(SPEED * gentle * fast);
+      if (want.lengthSq() > 0) want.normalize().multiplyScalar(SPEED * gentle * fast * fly.speed);
       vel.lerp(want, ease(4, dt)); // gentle start and glide to a stop
       vr += ((has('up') - has('down')) * CLIMB * gentle * fast - vr) * ease(5, dt);
       const step = vel.length() * dt;

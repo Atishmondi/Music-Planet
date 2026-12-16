@@ -219,3 +219,41 @@ export function createGhost() {
     },
   };
 }
+
+// Speed from the music at song time t: louder sections fly faster, and each drop gives a surge that
+// fades over 2 s. About 0.85x (quiet) to 1.2x (loudest), up to 1.7x right on a drop.
+export function musicSpeed(d, t) {
+  const s = (d.sections || []).find((x) => t >= x.start && t < x.end);
+  let v = 0.85 + 0.35 * (s?.energy ?? 0.5);
+  for (const dt of d.drops || []) if (t >= dt && t < dt + 2) v += 0.5 * (1 - (t - dt) / 2);
+  return v;
+}
+
+// Is song time t on a beat? Uses the song's real hits when we have them (local songs),
+// else the tempo grid (shared links carry the tempo but not the hits).
+export function onBeat(d, t, win = 0.09) {
+  const on = d.onsets;
+  if (on?.length > 1 && on[1] > 0) {
+    let lo = 0, hi = on.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (on[m] < t) lo = m + 1; else hi = m; }
+    return Math.min(Math.abs(on[lo] - t), Math.abs((on[lo - 1] ?? -1e9) - t)) <= win;
+  }
+  if (!(d.tempo > 0)) return false;
+  const beat = 60 / d.tempo, x = t % beat;
+  return Math.min(x, beat - x) <= win;
+}
+
+// Lap time spent in each part of the song (runs of the same section merged), from the gate splits.
+// A gate's stretch belongs to the section playing at that point of the lap.
+export function sectionTimes(track, splits, d) {
+  const n = track.c.length, dur = d.duration || 1, out = [], seen = {};
+  track.gates.forEach((g, i) => {
+    if (splits[i] == null) return;
+    const k = (g.k || n) - n / track.gates.length / 2, t = (k / n) * dur;
+    const si = Math.max(0, (d.sections || []).findIndex((x) => t >= x.start && t < x.end)), s = d.sections?.[si];
+    const dt = splits[i] - (splits[i - 1] ?? 0);
+    if (out.length && out.at(-1).si === si) out.at(-1).time += dt;
+    else { const kind = s?.kind || 'verse'; seen[kind] = (seen[kind] || 0) + 1; out.push({ si, kind, n: seen[kind], time: dt }); }
+  });
+  return out;
+}

@@ -83,3 +83,22 @@ test('each song gets its own key', () => {
   assert.equal(songKey(d), songKey({ ...d }));
   assert.notEqual(songKey(d), songKey({ ...d, duration: 101 }));
 });
+
+test('music sets the speed: louder is faster, drops surge', async () => {
+  const { musicSpeed, onBeat } = await import('../src/race.js');
+  assert.ok(musicSpeed(A, 60) > musicSpeed(A, 20), 'loud chorus faster than quiet intro');
+  assert.ok(musicSpeed(A, 88.2) > musicSpeed(A, 87.9) + 0.3, 'drop surge');
+  assert.ok(Math.abs(musicSpeed(A, 91) - musicSpeed(A, 95)) < 1e-9, 'surge gone after 2 s');
+  assert.equal(onBeat({ tempo: 120, onsets: [] }, 1.02), true);
+  assert.equal(onBeat({ tempo: 120, onsets: [] }, 1.25), false);
+  assert.equal(onBeat({ onsets: [0.5, 1.0, 1.7] }, 1.65), true);
+  assert.equal(onBeat({ onsets: [0.5, 1.0, 1.7] }, 1.35), false);
+});
+
+test('section times add up to the lap', async () => {
+  const { sectionTimes } = await import('../src/race.js');
+  const tr = buildTrack(A, groundAt), splits = tr.gates.map((_, i) => i + 1);
+  const st = sectionTimes(tr, splits, { ...A, sections: A.sections.map((s, i) => ({ ...s, kind: ['intro', 'chorus', 'verse'][i] })) });
+  assert.deepEqual(st.map((x) => x.kind), ['intro', 'chorus', 'verse']);
+  assert.equal(st.reduce((a, x) => a + x.time, 0), GATES);
+});

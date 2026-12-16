@@ -81,6 +81,9 @@ button, .button { white-space: nowrap; }
 .racehud #racegates { color: #ffc53d; }
 .racemsg { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); margin: 0; max-width: 90vw; text-align: center; color: #fff; font-size: 34px; font-weight: 700;
   text-shadow: 0 2px 12px #000a; pointer-events: none; }
+.racehud #racespeed { color: #9fe6ff; min-width: 3.2em; }
+.racehud #racespeed.hot { color: #fff; text-shadow: 0 0 10px #5fd4ff; }
+.racemsg.card { max-width: min(640px, 90vw); }
 .racehud #racedelta.ahead { color: #6ee7a0; }
 .racehud #racedelta.behind { color: #ff8a80; }
 .racehud #racebest { color: #9aa2cc; font-size: 15px; align-self: center; }
@@ -102,3 +105,15 @@ button, .button { white-space: nowrap; }
 @keyframes flash { from { opacity: 0.7; } }
 @media (prefers-reduced-motion: reduce) { .ringarrow::before, .racemsg.pop, .raceflash.on { animation: none; } }
 .racehud[hidden], .racemsg[hidden], .ringarrow[hidden] { display: none; }
+.racebtns { display: none; gap: 8px; pointer-events: auto; }
+.racebtns .button { padding: 4px 12px; font-size: 15px; }
+.racebtns #tilt[aria-pressed="true"] { background: #ffffffe0; color: #1c1b3a; }
+@media (pointer: coarse) { .racebtns { display: flex; } }
+@media (max-width: 600px) {
+  body.racing .panel, body.racing .credit { display: none; } /* the race bar has restart and land */
+  .racehud { top: 10px; gap: 10px; padding: 6px 12px; font-size: 15px; flex-wrap: wrap; justify-content: center; max-width: 94vw; }
+  .racehud #racebest { font-size: 12px; }
+  .racemsg { top: 26%; font-size: 26px; }
+  .racemsg.card { top: 16%; padding: 16px 20px; font-size: 15px; }
+  .racemsg.card::first-line { font-size: 30px; }
+}

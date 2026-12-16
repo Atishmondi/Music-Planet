@@ -3,9 +3,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { analyze } from './analyze.js';
 import { createPlanet } from './planet.js';
 import { createFlyer } from './fly.js';
-import { buildTrack, trackMeshes, keepOnTrack, createLap, createRecorder, createGhost, songKey, PENALTY } from './race.js';
+import { buildTrack, trackMeshes, keepOnTrack, createLap, createRecorder, createGhost, songKey, musicSpeed, onBeat, sectionTimes, PENALTY } from './race.js';
 import { makeDemo, toWav, DEMO_RATE } from './demo.js';
-import { encodePlanet, decodePlanet } from './share.js';
+import { encodePlanet, decodePlanet, encodeGhost, decodeGhost } from './share.js';
 import './style.css';
 
 const MAX_SECONDS = 600, RATE = 22050;
@@ -129,25 +129,26 @@ function startRace() {
   fly.bound = (p) => keepOnTrack(track, p);
   // Best lap for this song, flown again as a ghost.
   const key = 'mp-best:' + songKey(data);
-  let best = null;
-  try { best = JSON.parse(localStorage.getItem(key)); } catch {}
-  if (!(best?.pts?.length && best.splits)) best = null;
+  let own = null;
+  try { own = JSON.parse(localStorage.getItem(key)); } catch {}
+  if (!(own?.pts?.length && own.splits)) own = null;
+  const best = linkGhost || own; // a shared link's lap is the one to beat; otherwise your own
   const ghost = createGhost();
   meshes.group.add(ghost.group);
-  race = { data, track, meshes, lap: createLap(track), count: COUNT, key, best, ghost, rec: createRecorder() };
-  $('racebest').textContent = best ? `Best ${clock2(best.total)}` : '';
+  race = { data, track, meshes, lap: createLap(track), count: COUNT, key, best, own, ghost, rec: createRecorder(), boost: 0 };
+  $('racebest').textContent = best ? `${linkGhost ? 'Their lap' : 'Best'} ${clock2(best.total)}` : '';
   $('racedelta').textContent = '';
   audio.pause(); audio.currentTime = 0;
-  $('racehud').hidden = false; $('race').textContent = 'Restart';
+  $('racehud').hidden = false; $('race').textContent = 'Restart'; document.body.classList.add('racing');
   raceMsg(String(COUNT)); SFX.tick();
 }
 function endRace() {
   if (!race) return;
   planet.group.remove(race.meshes.group); race.meshes.dispose();
   planet.atmo.visible = true;
-  fly.bound = null; race = null;
+  fly.bound = null; fly.speed = 1; race = null;
   audio.pause();
-  $('racehud').hidden = true; $('ringarrow').hidden = true; $('race').textContent = 'Race'; raceMsg('');
+  $('racehud').hidden = true; $('ringarrow').hidden = true; document.body.classList.remove('racing'); $('race').textContent = 'Race'; raceMsg('');
 }
 const ringV = new THREE.Vector3();
 // Arrow at the screen edge toward the next ring when it's off screen or behind you.
@@ -177,6 +178,12 @@ function updateRace(dt) {
     else if (String(Math.ceil(race.count)) !== $('racemsg').textContent) { raceMsg(String(Math.ceil(race.count))); SFX.tick(); }
   } else {
     const done = lap.done, ev = lap.update(dt, fly.where()), { best, ghost } = race;
+    // The song sets the pace (lap clock = song clock, both start at GO); a ring taken on the beat gives a boost.
+    if (ev === 'pass' && onBeat(data, lap.time)) { race.boost = 1; raceMsg('On beat! Boost', 700); }
+    race.boost = Math.max(0, race.boost - dt / 1.5);
+    fly.speed = done ? 1 : musicSpeed(data, lap.time) * (1 + 0.6 * race.boost);
+    $('racespeed').textContent = `×${fly.speed.toFixed(1)}`;
+    $('racespeed').classList.toggle('hot', race.boost > 0 || fly.speed > 1.25);
     if (!done) race.rec.add(lap.time, fly.where());
     if (ev === 'miss') {
       raceMsg(`Missed +${PENALTY}s`, 900); SFX.miss();
@@ -190,12 +197,15 @@ function updateRace(dt) {
       $('racedelta').className = gap > 0 ? 'behind' : 'ahead';
     }
     if (ev === 'finish') {
-      const total = lap.total(), record = !best || total < best.total;
+      const own = race.own, total = lap.total(), record = !own || total < own.total;
       if (record) try { localStorage.setItem(race.key, JSON.stringify({ total, splits: lap.splits, pts: race.rec.pts })); } catch {}
       SFX.finish();
       // Big time on top (the card styles its first line), then how it went.
-      const how = !best ? 'Finished! Your ghost will race you next time' : record ? `New best! ${(best.total - total).toFixed(2)}s faster` : `Best is ${clock2(best.total)}`;
-      raceMsg(`${clock2(total)}\n${how}${lap.missed ? `\n${lap.missed} missed (+${lap.missed * PENALTY}s)` : ''}\nR race again · F land`);
+      const how = linkGhost ? (total < linkGhost.total ? `You beat their lap by ${(linkGhost.total - total).toFixed(2)}s!` : `Their lap: ${clock2(linkGhost.total)}`)
+        : !own ? 'Finished! Your ghost will race you next time' : record ? `New best! ${(own.total - total).toFixed(2)}s faster` : `Best is ${clock2(own.total)}`;
+      const parts = sectionTimes(track, lap.splits, data).map((x) => `${x.kind[0].toUpperCase() + x.kind.slice(1)} ${x.n} ${x.time.toFixed(1)}s`);
+      const split = parts.length > 1 ? `\n${parts.slice(0, 8).join(' · ')}` : '';
+      raceMsg(`${clock2(total)}\n${how}${lap.missed ? `\n${lap.missed} missed (+${lap.missed * PENALTY}s)` : ''}${split}\nR race again · F land`);
       $('racemsg').classList.add('card');
     }
     ghost.update(best?.pts, lap.time); // your best lap, on the same clock
@@ -206,6 +216,27 @@ function updateRace(dt) {
   $('racegates').textContent = `${lap.next}/${track.gates.length}`;
 }
 $('race').onclick = (e) => { startRace(); e.currentTarget.blur(); };
+// Touch: restart and land from the race bar (the panel is hidden while racing on phones), and tilt to steer.
+$('racerestart').onclick = (e) => { startRace(); e.currentTarget.blur(); };
+$('raceland').onclick = () => setFlying(false);
+let tilt = null; // degrees of left/right tilt while Tilt is on
+const onTilt = (e) => {
+  const a = screen.orientation?.angle ?? window.orientation ?? 0; // landscape turns the phone's side tilt into beta
+  tilt = a === 90 ? e.beta : a === -90 || a === 270 ? -e.beta : e.gamma;
+};
+$('tilt').onclick = async (e) => {
+  e.currentTarget.blur();
+  if (tilt !== null) { tilt = null; removeEventListener('deviceorientation', onTilt); $('tilt').setAttribute('aria-pressed', 'false'); return; }
+  try { // iPhone asks once, and only from a tap
+    if (typeof DeviceOrientationEvent?.requestPermission === 'function' && await DeviceOrientationEvent.requestPermission() !== 'granted') return;
+  } catch { return; }
+  tilt = 0; addEventListener('deviceorientation', onTilt); $('tilt').setAttribute('aria-pressed', 'true');
+};
+function steerByTilt(dt) {
+  if (tilt === null || !fly.on || !Number.isFinite(tilt)) return;
+  const dead = 4, d = Math.abs(tilt) < dead ? 0 : tilt - Math.sign(tilt) * dead; // ignore a hand's wobble
+  fly.look(THREE.MathUtils.clamp(d / 25, -1, 1) * 1.6 * dt / 0.0025, 0); // full tilt turns as fast as the arrow keys
+}
 // Hold-to-fly buttons for mouse and touch (climb on the right, steer on the left).
 for (const b of document.querySelectorAll('#climb button, #steer button')) {
   b.onpointerdown = (e) => { fly.key(b.dataset.key, true); try { b.setPointerCapture(e.pointerId); } catch {} }; // capture: release still lands if the finger slides off
@@ -452,6 +483,7 @@ renderer.setAnimationLoop(() => {
   planet.group.scale.setScalar(1 + 0.035 * pulse * motion);
   planet.group.updateMatrixWorld(true);
   if (fly.on) fly.update(race?.count > 0 ? 0 : dt, calm.matches); else controls.update(); // frozen during the countdown
+  steerByTilt(dt);
   if (race) updateRace(dt);
   const canRace = fly.on && !!data && (grown || !!race); // only once the world has finished growing
   if ($('race').hidden === canRace) $('race').hidden = !canRace;
@@ -464,8 +496,11 @@ renderer.setAnimationLoop(() => {
 // Open on the demo planet, already grown, or on a planet someone shared (#p=... links).
 const demoBlob = new Blob([toWav(makeDemo(), DEMO_RATE)], { type: 'audio/wav' });
 const INTRO = $('intro').textContent;
-async function openShared(code) {
+let linkGhost = null; // best lap that came in a share link (#p=...&g=...)
+async function openShared(hash) {
+  const [code, g] = hash.split('&g=');
   const s = await decodePlanet(code);
+  if (s && g) linkGhost = await decodeGhost(g);
   if (!s) { loadSong(demoBlob, 'Demo song', false).then(() => status("That share link is broken, so here's the demo planet.")); return; }
   document.body.classList.add('viewing');
   data = s.data; grown = true;
@@ -476,6 +511,7 @@ async function openShared(code) {
   $('intro').textContent = 'Someone shared their Music Planet with you. Drag to spin it, or fly over it.';
   $('own').hidden = false;
   showInsights(data);
+  if (linkGhost) $('intro').textContent = `Someone shared their planet and a ${clock2(linkGhost.total)} lap. Fly (F), then Race (R) to take them on.`;
 }
 if (location.hash.startsWith('#p=')) openShared(location.hash.slice(3));
 else loadSong(demoBlob, 'Demo song', false);
@@ -485,7 +521,13 @@ addEventListener('hashchange', () => location.reload()); // another shared link 
 $('link').addEventListener('click', async () => {
   if (!data || busy) return;
   const link = encodePlanet(data, $('title').textContent, document.body.dataset.look || 'natural', document.body.dataset.world || 'blocks')
-    .then((code) => `${location.origin}${location.pathname}#p=${code}`);
+    .then(async (code) => {
+      // Your best lap on this song rides along, so friends can race your ghost.
+      let best = null;
+      try { best = JSON.parse(localStorage.getItem('mp-best:' + songKey(data))); } catch {}
+      const g = best?.pts?.length ? await encodeGhost(best).catch(() => '') : '';
+      return `${location.origin}${location.pathname}#p=${code}${g ? `&g=${g}` : ''}`;
+    });
   const done = 'Link copied. Anyone who opens it can spin your planet in 3D. The song itself is not in it.';
   try { // Safari only allows a copy started right in the click, so hand it the link as a promise
     await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then((t) => new Blob([t], { type: 'text/plain' })) })]);

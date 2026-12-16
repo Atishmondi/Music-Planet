@@ -25,13 +25,18 @@ async function pipe(bytes, stream) {
   for (const p of parts) { all.set(p, o); o += p.length; }
   return all;
 }
+const toB64 = (z) => {
+  let s = '';
+  for (let i = 0; i < z.length; i += 0x8000) s += String.fromCharCode(...z.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
 const fromB64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 export async function encodePlanet(d, title, look, world = 'blocks') {
   const meta = new TextEncoder().encode(JSON.stringify({
     v: 1, t: String(title || '').slice(0, 120), l: look, w: world, du: d.duration, te: d.tempo, on: d.onsets.length,
     c: { energy: d.character.energy, rough: d.character.rough, density: d.character.density },
-    s: d.sections.map((x) => [+x.start.toFixed(1), +x.end.toFixed(1), x.kind]), dr: d.drops.map((t) => +t.toFixed(1)),
+    s: d.sections.map((x) => [+x.start.toFixed(1), +x.end.toFixed(1), x.kind, +(x.energy ?? 0.5).toFixed(2)]), // energy shapes the race track dr: d.drops.map((t) => +t.toFixed(1)),
   }));
   const buf = new Uint8Array(4 + meta.length + H + CN), dv = new DataView(buf.buffer);
   dv.setUint32(0, meta.length, true);
@@ -47,9 +52,7 @@ export async function encodePlanet(d, title, look, world = 'blocks') {
   for (let i = 0; i < CN; i++) { const v = d.cities[i]; buf[o++] = v > 140 ? 8 + Math.round((v - 141) / 114 * 7) : Math.round(v / 20); }
   // Spreading 100k+ bytes into fromCharCode can overflow the call stack: encode in chunks.
   const z = await pipe(buf, new CompressionStream('deflate-raw'));
-  let s = '';
-  for (let i = 0; i < z.length; i += 0x8000) s += String.fromCharCode(...z.subarray(i, i + 0x8000));
-  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return toB64(z);
 }
 
 // Returns planet data shaped like analyze()'s output, or null if the link is broken or not ours.
@@ -73,7 +76,7 @@ export async function decodePlanet(code) {
     }
     for (let i = 0; i < CN; i++) { const q = Math.min(15, buf[o++]); cities[i] = q >= 8 ? Math.round(141 + (q - 8) * 114 / 7) : q * 20; }
     const sections = (Array.isArray(m.s) ? m.s : []).slice(0, 64)
-      .map(([a, b, k]) => ({ start: num(a, 0, duration), end: num(b, 0, duration), kind: KINDS.includes(k) ? k : 'verse' }))
+      .map(([a, b, k, e]) => ({ start: num(a, 0, duration), end: num(b, 0, duration), kind: KINDS.includes(k) ? k : 'verse', energy: e === undefined ? 0.5 : num(e, 0, 1) }))
       .filter((x) => x.end > x.start);
     const c = m.c || {};
     return {
@@ -87,6 +90,39 @@ export async function decodePlanet(code) {
         character: { energy: num(c.energy, 0, 1), rough: num(c.rough, 0, 1), density: num(c.density, 0, 1) },
       },
     };
+  } catch {
+    return null;
+  }
+}
+
+// Best lap for a share link: total, gate splits and the path every 0.2 s as int16 (units of 1/20000).
+// Kept apart from the planet code so old links and planets without a lap stay as they are.
+const GQ = 20000, GMAX = 3000; // 3000 points = 10 minutes of lap
+export async function encodeGhost(best) {
+  const pts = [];
+  for (let i = 0; i < best.pts.length; i += 6) pts.push(...best.pts.slice(i, i + 3).map((v) => Math.round(v * GQ)));
+  const meta = new TextEncoder().encode(JSON.stringify({ v: 1, t: +best.total.toFixed(2), s: best.splits.map((x) => +x.toFixed(2)) }));
+  const buf = new Uint8Array(4 + meta.length + pts.length * 2), dv = new DataView(buf.buffer);
+  dv.setUint32(0, meta.length, true);
+  buf.set(meta, 4);
+  pts.forEach((v, i) => dv.setInt16(4 + meta.length + i * 2, v, true));
+  return toB64(await pipe(buf, new CompressionStream('deflate-raw')));
+}
+// Returns { total, splits, pts } at the recorder's 0.1 s step, or null if the code is broken.
+export async function decodeGhost(code) {
+  try {
+    const buf = await pipe(fromB64(code), new DecompressionStream('deflate-raw')), dv = new DataView(buf.buffer);
+    const ml = dv.getUint32(0, true), np = (buf.length - 4 - ml) / 2;
+    if (ml > 4000 || np < 6 || np % 3 || np / 3 > GMAX) return null;
+    const m = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + ml)));
+    if (m.v !== 1 || !Array.isArray(m.s) || m.s.length > 200) return null;
+    const raw = Array.from({ length: np }, (_, i) => dv.getInt16(4 + ml + i * 2, true) / GQ), pts = [];
+    for (let i = 0; i + 3 <= raw.length; i += 3) { // back to 0.1 s steps: each stored point, then the midpoint to the next
+      const a = raw.slice(i, i + 3), b = raw.slice(i + 3, i + 6);
+      pts.push(...a);
+      if (b.length === 3) pts.push(...a.map((v, j) => (v + b[j]) / 2));
+    }
+    return { total: num(m.t, 0, 3600), splits: m.s.map((x) => num(x, 0, 3600)), pts };
   } catch {
     return null;
   }

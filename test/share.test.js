@@ -35,3 +35,14 @@ test('broken or hostile links are refused, not crashed on', async () => {
   const code = btoa(String.fromCharCode(...z)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   assert.equal(await decodePlanet(code), null);
 });
+
+test('a best lap survives the share link', async () => {
+  const { encodeGhost, decodeGhost } = await import('../src/share.js');
+  const pts = [];
+  for (let i = 0; i < 300; i++) pts.push(Math.cos(i / 50) * 1.2, 0.3, Math.sin(i / 50) * 1.2);
+  const g = await decodeGhost(await encodeGhost({ total: 31.4, splits: [1.5, 3.25], pts }));
+  assert.equal(g.total, 31.4);
+  assert.deepEqual(g.splits, [1.5, 3.25]);
+  for (let i = 0; i < 290; i++) assert.ok(Math.abs(g.pts[i] - pts[i]) < 0.003, `point ${i}`);
+  assert.equal(await decodeGhost('not-a-ghost'), null);
+});
