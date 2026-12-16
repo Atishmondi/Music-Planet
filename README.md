@@ -4,7 +4,7 @@
 
 <h1 align="center">Music Planet</h1>
 
-<p align="center">Drop in a song and watch it grow its own planet.</p>
+<p align="center">Drop in a song and watch it grow its own planet. Then fly it and race it.</p>
 
 <p align="center">
   <a href="https://atishmondi.github.io/Music-Planet/"><b>Play in your browser →</b></a><br>
@@ -12,6 +12,14 @@
 </p>
 
 <br>
+
+## At a glance
+
+| Listen | Fly | Race |
+|---|---|---|
+| Drop a song (MP3, M4A or WAV, up to 10 minutes) and the planet grows as it plays. | Fly around it in first person, with mouse and keys or touch. | Press <kbd>R</kbd> for a one-lap, 24-ring track built from your song. Beat your own ghost. |
+
+Your song stays on your device. The listening happens in your browser and nothing is uploaded.
 
 ## What the song becomes
 
@@ -36,7 +44,7 @@ The demo song, for example, comes back as:
 
 ## Two worlds, seven looks
 
-Pick a world: **Blocks** (the default: the planet built from cube columns, block towers and cube trees, in softer, more realistic light) or **Classic** (the smooth toy planet). Every look works in both: Natural, Neon, Candy, Persona 3, Sekiro, WuWa and Fortnite. The pictures below show Classic.
+**Blocks** (the default) builds the planet from cube columns, block towers and cube trees in softer, more realistic light. **Classic** is the smooth toy planet. Every look works in both: Natural, Neon, Candy, Persona 3, Sekiro, WuWa and Fortnite. Drag to spin, scroll to zoom. The pictures show Classic.
 
 <table>
   <tr>
@@ -46,26 +54,43 @@ Pick a world: **Blocks** (the default: the planet built from cube columns, block
   </tr>
 </table>
 
-## Things to try
+## Fly
 
-- **Choose a song** of your own, or press **Play** to hear the demo
-- **Fly** in first person: click to look around (or drag on touch), <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> boost, <kbd>E</kbd> up, <kbd>Q</kbd> down, <kbd>Esc</kbd> frees the mouse, <kbd>F</kbd> lands
-- **Race** the song: in fly mode, once the planet has grown, press <kbd>R</kbd>
-- **Share link** to send a planet anyone can spin in 3D, with your best lap so they can race your ghost
-- **How to play** (top right) explains everything in one place
+Press <kbd>F</kbd> or the Fly button, then click to grab the mouse.
 
-Your song stays on your computer. The listening happens in your browser, nothing is uploaded, and a shared link carries the planet without the song.
+| Key | Does |
+|---|---|
+| Mouse (or drag on touch) | Look around |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Move |
+| <kbd>Space</kbd> | Boost |
+| <kbd>E</kbd> / <kbd>Q</kbd> | Up / down |
+| <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> | Move and turn |
+| <kbd>Esc</kbd> | Frees the mouse; press again to land |
+| <kbd>F</kbd> | Land |
 
 ## Race the song
 
-Every song builds its own one-lap track around the planet. Sections swing it side to side, drops add S-bends, and the music sets your speed.
+Once the planet has grown, press <kbd>R</kbd> (or Race) while flying. A 3-2-1 countdown starts the song and the timer.
 
-- Fly through **24 rings** in order; the last one is white, the finish. A missed ring adds **+2 s**
-- Rails on both sides keep you on the track, but you can fly over or under them
-- Louder parts are faster, drops give a surge, and a ring taken **on the beat** gives a boost
-- Your best lap on each song comes back as a **ghost** to race, with green or red gaps at every ring
-- The finish card shows your time for each part of the song
-- On a phone: tilt to steer, with restart and land buttons under the timer
+- **One lap**, built from your song: sections swing the track side to side and drops add S-bends.
+- **24 rings** in order. The last one is white and is the finish. Miss a ring and you get **+2 s**.
+- **Rails** on both sides stop you crossing sideways, but you can fly over or under them.
+- **Speed follows the music.** Louder parts are faster, drops surge, and a ring taken on the beat gives a boost.
+- **An arrow** at the screen edge points to the next ring when it is out of view.
+- **Your ghost.** Your best lap on each song is saved in your browser and flies with you next time, with green or red gaps at each ring.
+- **The finish card** shows your time and your time for each section. <kbd>R</kbd> races again, <kbd>F</kbd> lands.
+
+## Share and race friends
+
+The share link copies your planet, not the song, and carries your best lap too. A friend who opens it can spin the planet in 3D and race your ghost.
+
+## On a phone
+
+On-screen pads move you (left) and climb or dive (right), and you drag to look around. In a race, tap **Tilt** to steer by tilting the phone. Restart and Land buttons sit under the timer.
+
+## Not sure where to start?
+
+The gold **How to play** button (top right) walks through all of this in the app: basics, flying, racing, sharing and phone controls.
 
 ## Run it locally
 
