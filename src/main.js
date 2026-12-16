@@ -106,7 +106,6 @@ function sfx(notes, type = 'sine', vol = 0.12) {
 const SFX = {
   tick: () => sfx([[660, 0, 0.12]], 'triangle'),
   go: () => sfx([[990, 0, 0.35]], 'triangle'),
-  pass: () => sfx([[1320, 0, 0.18], [1760, 0.06, 0.25]], 'sine', 0.09),
   miss: () => sfx([[120, 0, 0.3], [90, 0.05, 0.3]], 'sine', 0.25),
   finish: () => sfx([[784, 0, 0.2], [988, 0.12, 0.2], [1318, 0.24, 0.5]], 'triangle'),
 };
@@ -183,7 +182,6 @@ function updateRace(dt) {
       raceMsg(`Missed +${PENALTY}s`, 900); SFX.miss();
       const f = $('raceflash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
     }
-    if (ev === 'pass') SFX.pass();
     if (ev) race.meshes.show(lap.next, ev);
     // Gap to your best at each ring: green when ahead.
     if (ev && best?.splits[lap.next - 1] != null) {
