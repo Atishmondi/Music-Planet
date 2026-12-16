@@ -70,6 +70,7 @@ function setFlying(on) {
   $('fly').querySelector('span').textContent = on ? 'Land' : 'Fly';
   $('climb').hidden = $('steer').hidden = $('crosshair').hidden = !on;
   $('flykeys').hidden = !on; $('keys').hidden = on;
+  document.body.classList.toggle('flying', on);
   if (!on && document.pointerLockElement) document.exitPointerLock();
 }
 // Looking around while flying: click the scene to grab the mouse; touch and pen drag instead.
