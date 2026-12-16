@@ -85,7 +85,20 @@ button, .button { white-space: nowrap; }
 .racehud #racedelta.behind { color: #ff8a80; }
 .racehud #racebest { color: #9aa2cc; font-size: 15px; align-self: center; }
 .racehud span:empty { display: none; }
-/* Points right by default; the page rotates it toward the next ring. */
-.ringarrow { position: fixed; width: 0; height: 0; border-top: 14px solid transparent; border-bottom: 14px solid transparent; border-left: 24px solid #f3c873;
-  filter: drop-shadow(0 0 8px #f3c873aa); pointer-events: none; }
+/* Chevron pointing right by default; the page rotates it toward the next ring. */
+.ringarrow { position: fixed; width: 34px; height: 34px; pointer-events: none; }
+.ringarrow::before { content: ''; position: absolute; inset: 0; background: #f3c873; filter: drop-shadow(0 0 6px #f3c873);
+  clip-path: polygon(10% 0, 100% 50%, 10% 100%, 34% 50%); animation: nudge 0.9s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateX(6px); } }
+.racehud { font-variant-numeric: tabular-nums; }
+.racemsg { white-space: pre-line; line-height: 1.25; }
+.racemsg.pop { animation: pop 0.35s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pop { from { transform: translateX(-50%) scale(0.6); opacity: 0; } }
+.racemsg.card { top: 24%; padding: 22px 34px; border-radius: 20px; background: #0b0d22c8; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  font-size: 20px; font-weight: 500; color: #c9cdea; text-shadow: none; font-variant-numeric: tabular-nums; }
+.racemsg.card::first-line { font-size: 40px; font-weight: 700; color: #f3c873; }
+.raceflash { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 120px 30px #ff3b30; }
+.raceflash.on { animation: flash 0.5s ease-out; }
+@keyframes flash { from { opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { .ringarrow::before, .racemsg.pop, .raceflash.on { animation: none; } }
 .racehud[hidden], .racemsg[hidden], .ringarrow[hidden] { display: none; }

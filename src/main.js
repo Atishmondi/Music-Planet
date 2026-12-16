@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { analyze } from './analyze.js';
 import { createPlanet } from './planet.js';
 import { createFlyer } from './fly.js';
-import { buildTrack, trackMeshes, keepOnTrack, createLap, createRecorder, ghostAt, ghostMesh, songKey, PENALTY } from './race.js';
+import { buildTrack, trackMeshes, keepOnTrack, createLap, createRecorder, createGhost, songKey, PENALTY } from './race.js';
 import { makeDemo, toWav, DEMO_RATE } from './demo.js';
 import { encodePlanet, decodePlanet } from './share.js';
 import './style.css';
@@ -88,8 +88,33 @@ $('fly').onclick = () => setFlying(!fly.on);
 // Race: one lap through gates built from this song's world, with the song playing. Side walls keep you on the track.
 let race = null;
 const COUNT = 3, clock2 = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+// Race sounds, made on the fly: short notes [freq Hz, start s, length s], quiet so the song stays on top.
+let sfxCtx = null;
+function sfx(notes, type = 'sine', vol = 0.12) {
+  try { sfxCtx ??= new AudioContext(); } catch { return; }
+  const t0 = sfxCtx.currentTime;
+  for (const [f, at, len] of notes) {
+    const o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t0 + at);
+    g.gain.linearRampToValueAtTime(vol, t0 + at + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+    o.connect(g).connect(sfxCtx.destination);
+    o.start(t0 + at); o.stop(t0 + at + len + 0.02);
+  }
+}
+const SFX = {
+  tick: () => sfx([[660, 0, 0.12]], 'triangle'),
+  go: () => sfx([[990, 0, 0.35]], 'triangle'),
+  pass: () => sfx([[1320, 0, 0.18], [1760, 0.06, 0.25]], 'sine', 0.09),
+  miss: () => sfx([[120, 0, 0.3], [90, 0.05, 0.3]], 'sine', 0.25),
+  finish: () => sfx([[784, 0, 0.2], [988, 0.12, 0.2], [1318, 0.24, 0.5]], 'triangle'),
+};
 function raceMsg(text, ms) {
-  $('racemsg').textContent = text; $('racemsg').hidden = !text;
+  const el = $('racemsg');
+  el.classList.remove('card');
+  if (text && text !== el.textContent) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } // replay the pop-in
+  el.textContent = text; el.hidden = !text;
   clearTimeout(raceMsg.t);
   if (ms) raceMsg.t = setTimeout(() => { $('racemsg').hidden = true; }, ms);
 }
@@ -108,14 +133,14 @@ function startRace() {
   let best = null;
   try { best = JSON.parse(localStorage.getItem(key)); } catch {}
   if (!(best?.pts?.length && best.splits)) best = null;
-  const ghost = ghostMesh();
-  meshes.group.add(ghost);
+  const ghost = createGhost();
+  meshes.group.add(ghost.group);
   race = { data, track, meshes, lap: createLap(track), count: COUNT, key, best, ghost, rec: createRecorder() };
   $('racebest').textContent = best ? `Best ${clock2(best.total)}` : '';
   $('racedelta').textContent = '';
   audio.pause(); audio.currentTime = 0;
   $('racehud').hidden = false; $('race').textContent = 'Restart';
-  raceMsg(String(COUNT));
+  raceMsg(String(COUNT)); SFX.tick();
 }
 function endRace() {
   if (!race) return;
@@ -125,7 +150,7 @@ function endRace() {
   audio.pause();
   $('racehud').hidden = true; $('ringarrow').hidden = true; $('race').textContent = 'Race'; raceMsg('');
 }
-const Z = new THREE.Vector3(0, 0, 1), GHOST_LOOK = 0.15, ringV = new THREE.Vector3();
+const ringV = new THREE.Vector3();
 // Arrow at the screen edge toward the next ring when it's off screen or behind you.
 function pointToRing(localPos, on) {
   const el = $('ringarrow');
@@ -149,13 +174,17 @@ function updateRace(dt) {
   const { lap, track } = race;
   if (race.count > 0) {
     race.count -= dt;
-    if (race.count <= 0) { raceMsg('GO!', 700); audio.currentTime = 0; audio.play().catch(() => {}); }
-    else raceMsg(String(Math.ceil(race.count)));
+    if (race.count <= 0) { raceMsg('GO!', 700); SFX.go(); audio.currentTime = 0; audio.play().catch(() => {}); }
+    else if (String(Math.ceil(race.count)) !== $('racemsg').textContent) { raceMsg(String(Math.ceil(race.count))); SFX.tick(); }
   } else {
     const done = lap.done, ev = lap.update(dt, fly.where()), { best, ghost } = race;
     if (!done) race.rec.add(lap.time, fly.where());
-    if (ev === 'miss') raceMsg(`Missed +${PENALTY}s`, 900);
-    if (ev) race.meshes.show(lap.next);
+    if (ev === 'miss') {
+      raceMsg(`Missed +${PENALTY}s`, 900); SFX.miss();
+      const f = $('raceflash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+    }
+    if (ev === 'pass') SFX.pass();
+    if (ev) race.meshes.show(lap.next, ev);
     // Gap to your best at each ring: green when ahead.
     if (ev && best?.splits[lap.next - 1] != null) {
       const gap = lap.splits[lap.next - 1] - best.splits[lap.next - 1];
@@ -165,16 +194,15 @@ function updateRace(dt) {
     if (ev === 'finish') {
       const total = lap.total(), record = !best || total < best.total;
       if (record) try { localStorage.setItem(race.key, JSON.stringify({ total, splits: lap.splits, pts: race.rec.pts })); } catch {}
-      raceMsg(`${record ? (best ? 'New best! ' : 'Finished ') : 'Finished '}${clock2(total)}${lap.missed ? ` (${lap.missed} missed, +${lap.missed * PENALTY}s)` : ''}. R to race again, F to land`);
+      SFX.finish();
+      // Big time on top (the card styles its first line), then how it went.
+      const how = !best ? 'Finished! Your ghost will race you next time' : record ? `New best! ${(best.total - total).toFixed(2)}s faster` : `Best is ${clock2(best.total)}`;
+      raceMsg(`${clock2(total)}\n${how}${lap.missed ? `\n${lap.missed} missed (+${lap.missed * PENALTY}s)` : ''}\nR race again · F land`);
+      $('racemsg').classList.add('card');
     }
-    // Ghost flies your best lap on the same clock; nose along where it's heading.
-    const gp = best && ghostAt(best.pts, lap.time), ahead = gp && ghostAt(best.pts, lap.time + GHOST_LOOK);
-    ghost.visible = !!gp;
-    if (gp) {
-      ghost.position.copy(gp);
-      if (ahead && ahead.distanceToSquared(gp) > 1e-10) ghost.quaternion.setFromUnitVectors(Z, ahead.sub(gp).normalize());
-    }
+    ghost.update(best?.pts, lap.time); // your best lap, on the same clock
   }
+  race.meshes.tick(dt, calm.matches ? 0 : pulse);
   pointToRing(track.gates[Math.min(lap.next, track.gates.length - 1)].pos, !lap.done);
   $('racetime').textContent = clock2(lap.total());
   $('racegates').textContent = `${lap.next}/${track.gates.length}`;

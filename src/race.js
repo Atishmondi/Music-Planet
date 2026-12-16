@@ -168,16 +168,54 @@ export function trackMeshes(track) {
     group.add(new THREE.Mesh(g, railMat));
   }
   // Next gate bright and big, passed ones faint.
-  // Next gate full and a touch larger, the ones after it softer, passed ones gone.
-  const show = (next) => rings.forEach((m, i) => { m.material.uniforms.uFade.value = i < next ? 0 : i === next ? 1 : 0.45; m.visible = i >= next; m.scale.setScalar(i === next ? 1.1 : 1); });
+  // Next gate full and breathing with the bass, later ones softer. A passed gate swells and fades;
+  // a missed one flashes red as it goes.
+  let next = 0;
+  const pops = new Map(), RED = new THREE.Color(0xff5a4f);
+  const show = (n, ev) => {
+    if (ev && next < rings.length) { pops.set(next, 1); if (ev === 'miss') rings[next].material.uniforms.uColor.value.copy(RED); }
+    next = n;
+    rings.forEach((m, i) => { if (!pops.has(i)) { m.visible = i >= next; m.material.uniforms.uFade.value = i === next ? 1 : 0.45; m.scale.setScalar(1); } });
+  };
+  const tick = (dt, beat = 0) => {
+    for (const [i, p] of pops) {
+      const v = p - dt * 2.2, m = rings[i];
+      if (v <= 0) { pops.delete(i); m.visible = false; continue; }
+      pops.set(i, v);
+      m.scale.setScalar(1 + (1 - v) * 0.9);
+      m.material.uniforms.uFade.value = v * v;
+    }
+    if (rings[next] && !pops.has(next)) rings[next].scale.setScalar(1.1 + 0.12 * beat);
+  };
   show(0);
-  return { group, show, dispose() { group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); } };
+  return { group, show, tick, dispose() { group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); } };
 }
 
-// Ghost glider: a small see-through dart, nose along +z.
-export function ghostMesh() {
-  const geo = new THREE.ConeGeometry(0.008, 0.026, 4).rotateX(Math.PI / 2);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-  m.visible = false;
-  return m;
+// Ghost of your best lap: a see-through dart with a short fading trail, flown from recorded points.
+const TRAIL = 14, TRAIL_DT = 0.04;
+export function createGhost() {
+  const group = new THREE.Group();
+  const dart = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.026, 4).rotateX(Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const tp = new Float32Array(TRAIL * 3), tc = new Float32Array(TRAIL * 3), tg = new THREE.BufferGeometry();
+  for (let i = 0; i < TRAIL; i++) { const k = (1 - i / TRAIL) ** 2; tc.set([0.55 * k, 0.8 * k, k], i * 3); } // additive: dark = see-through
+  tg.setAttribute('position', new THREE.BufferAttribute(tp, 3));
+  tg.setAttribute('color', new THREE.BufferAttribute(tc, 3));
+  const trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  trail.frustumCulled = false;
+  group.add(dart, trail);
+  group.visible = false;
+  const Z = new THREE.Vector3(0, 0, 1), a = new THREE.Vector3(), b = new THREE.Vector3();
+  return {
+    group,
+    update(pts, t) {
+      const at = pts && ghostAt(pts, t, a);
+      group.visible = !!at;
+      if (!at) return;
+      dart.position.copy(at);
+      if (ghostAt(pts, t + 0.15, b) && b.distanceToSquared(a) > 1e-10) dart.quaternion.setFromUnitVectors(Z, b.sub(a).normalize());
+      for (let i = 0; i < TRAIL; i++) (ghostAt(pts, Math.max(0, t - i * TRAIL_DT), b) || a).toArray(tp, i * 3);
+      tg.attributes.position.needsUpdate = true;
+    },
+  };
 }
