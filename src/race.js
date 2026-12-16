@@ -98,9 +98,19 @@ export function createLap(track) {
 // Gold rings and the two see-through side walls, in the planet's own frame.
 export function trackMeshes(track) {
   const group = new THREE.Group(), z = new THREE.Vector3(0, 0, 1);
-  const ringGeo = new THREE.TorusGeometry(RING, 0.0022, 8, 40);
+  // Gates: a flat ring facing the way you fly, a thin bright line with a soft warm halo.
+  const W = 0.007, ringGeo = new THREE.RingGeometry(RING - W, RING + W, 96, 1);
   const rings = track.gates.map((g, i) => {
-    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: i === track.gates.length - 1 ? 0xffffff : 0xffc53d, transparent: true }));
+    const m = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(i === track.gates.length - 1 ? 0xffffff : 0xf3c873) }, uFade: { value: 1 } },
+      vertexShader: 'varying float vD; void main() { vD = (length(position.xy) - ' + RING.toFixed(4) + ') / ' + W.toFixed(4) + '; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying float vD; uniform vec3 uColor; uniform float uFade;
+        void main() {
+          float d = abs(vD), core = smoothstep(0.22, 0.05, d), halo = pow(1.0 - d, 3.0) * 0.4;
+          gl_FragColor = vec4(mix(uColor, vec3(1.0), core * 0.5), (core + halo) * uFade);
+        }`,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    }));
     m.position.copy(g.pos);
     m.quaternion.setFromUnitVectors(z, g.tan);
     group.add(m);
@@ -135,7 +145,8 @@ export function trackMeshes(track) {
     group.add(new THREE.Mesh(g, railMat));
   }
   // Next gate bright and big, passed ones faint.
-  const show = (next) => rings.forEach((m, i) => { m.material.opacity = i < next ? 0.15 : 1; m.scale.setScalar(i === next ? 1.15 : 1); });
+  // Next gate full and a touch larger, the ones after it softer, passed ones gone.
+  const show = (next) => rings.forEach((m, i) => { m.material.uniforms.uFade.value = i < next ? 0 : i === next ? 1 : 0.45; m.visible = i >= next; m.scale.setScalar(i === next ? 1.1 : 1); });
   show(0);
   return { group, show, dispose() { group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); } };
 }

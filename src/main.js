@@ -100,6 +100,7 @@ function startRace() {
   planet.uniforms.uProgress.value = 1; // probe the finished world
   const track = buildTrack(data, (dirs) => planet.groundAt(renderer, dirs)), meshes = trackMeshes(track);
   planet.group.add(meshes.group);
+  planet.atmo.visible = false; // its edge sits at ring height and slices through the gates
   fly.place(track.start.pos, track.start.fwd);
   fly.bound = (p) => keepOnTrack(track, p);
   race = { data, track, meshes, lap: createLap(track), count: COUNT };
@@ -110,6 +111,7 @@ function startRace() {
 function endRace() {
   if (!race) return;
   planet.group.remove(race.meshes.group); race.meshes.dispose();
+  planet.atmo.visible = true;
   fly.bound = null; race = null;
   audio.pause();
   $('racehud').hidden = true; $('race').textContent = 'Race'; raceMsg('');

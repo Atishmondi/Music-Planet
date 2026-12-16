@@ -485,7 +485,7 @@ export function createPlanet() {
   probeScene.add(probePts);
 
   return {
-    group, uniforms, cloudUniforms,
+    group, uniforms, cloudUniforms, atmo,
     // World style: 'blocks' (cube columns, realistic light) or 'classic' (smooth toy planet). Same terrain, drawn two ways.
     setWorld(name) {
       const blocks = name !== 'classic';
