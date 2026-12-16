@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { analyze } from './analyze.js';
 import { createPlanet } from './planet.js';
 import { createFlyer } from './fly.js';
-import { buildTrack, trackMeshes, keepOnTrack, createLap, PENALTY } from './race.js';
+import { buildTrack, trackMeshes, keepOnTrack, createLap, createRecorder, ghostAt, ghostMesh, songKey, PENALTY } from './race.js';
 import { makeDemo, toWav, DEMO_RATE } from './demo.js';
 import { encodePlanet, decodePlanet } from './share.js';
 import './style.css';
@@ -103,7 +103,16 @@ function startRace() {
   planet.atmo.visible = false; // its edge sits at ring height and slices through the gates
   fly.place(track.start.pos, track.start.fwd);
   fly.bound = (p) => keepOnTrack(track, p);
-  race = { data, track, meshes, lap: createLap(track), count: COUNT };
+  // Best lap for this song, flown again as a ghost.
+  const key = 'mp-best:' + songKey(data);
+  let best = null;
+  try { best = JSON.parse(localStorage.getItem(key)); } catch {}
+  if (!(best?.pts?.length && best.splits)) best = null;
+  const ghost = ghostMesh();
+  meshes.group.add(ghost);
+  race = { data, track, meshes, lap: createLap(track), count: COUNT, key, best, ghost, rec: createRecorder() };
+  $('racebest').textContent = best ? `Best ${clock2(best.total)}` : '';
+  $('racedelta').textContent = '';
   audio.pause(); audio.currentTime = 0;
   $('racehud').hidden = false; $('race').textContent = 'Restart';
   raceMsg(String(COUNT));
@@ -114,7 +123,26 @@ function endRace() {
   planet.atmo.visible = true;
   fly.bound = null; race = null;
   audio.pause();
-  $('racehud').hidden = true; $('race').textContent = 'Race'; raceMsg('');
+  $('racehud').hidden = true; $('ringarrow').hidden = true; $('race').textContent = 'Race'; raceMsg('');
+}
+const Z = new THREE.Vector3(0, 0, 1), GHOST_LOOK = 0.15, ringV = new THREE.Vector3();
+// Arrow at the screen edge toward the next ring when it's off screen or behind you.
+function pointToRing(localPos, on) {
+  const el = $('ringarrow');
+  if (on) {
+    ringV.copy(localPos); planet.group.localToWorld(ringV);
+    const behind = ringV.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3())) < 0;
+    ringV.project(camera);
+    let { x, y } = ringV;
+    if (behind) { x = -x; y = -y; }
+    on = behind || Math.abs(x) > 0.92 || Math.abs(y) > 0.92;
+    if (on) {
+      const a = Math.atan2(y, x), k = 0.85 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+      el.style.left = `${50 + Math.cos(a) * k * 50}%`; el.style.top = `${50 - Math.sin(a) * k * 50}%`;
+      el.style.transform = `translate(-50%, -50%) rotate(${-a}rad)`;
+    }
+  }
+  if (el.hidden === on) el.hidden = !on;
 }
 function updateRace(dt) {
   if (race.data !== data) return endRace(); // a new song was loaded
@@ -124,11 +152,30 @@ function updateRace(dt) {
     if (race.count <= 0) { raceMsg('GO!', 700); audio.currentTime = 0; audio.play().catch(() => {}); }
     else raceMsg(String(Math.ceil(race.count)));
   } else {
-    const ev = lap.update(dt, fly.where());
+    const done = lap.done, ev = lap.update(dt, fly.where()), { best, ghost } = race;
+    if (!done) race.rec.add(lap.time, fly.where());
     if (ev === 'miss') raceMsg(`Missed +${PENALTY}s`, 900);
     if (ev) race.meshes.show(lap.next);
-    if (ev === 'finish') raceMsg(`Finished ${clock2(lap.total())}${lap.missed ? ` (${lap.missed} missed, +${lap.missed * PENALTY}s)` : ''}. R to race again, F to land`);
+    // Gap to your best at each ring: green when ahead.
+    if (ev && best?.splits[lap.next - 1] != null) {
+      const gap = lap.splits[lap.next - 1] - best.splits[lap.next - 1];
+      $('racedelta').textContent = `${gap > 0 ? '+' : '−'}${Math.abs(gap).toFixed(2)}s`;
+      $('racedelta').className = gap > 0 ? 'behind' : 'ahead';
+    }
+    if (ev === 'finish') {
+      const total = lap.total(), record = !best || total < best.total;
+      if (record) try { localStorage.setItem(race.key, JSON.stringify({ total, splits: lap.splits, pts: race.rec.pts })); } catch {}
+      raceMsg(`${record ? (best ? 'New best! ' : 'Finished ') : 'Finished '}${clock2(total)}${lap.missed ? ` (${lap.missed} missed, +${lap.missed * PENALTY}s)` : ''}. R to race again, F to land`);
+    }
+    // Ghost flies your best lap on the same clock; nose along where it's heading.
+    const gp = best && ghostAt(best.pts, lap.time), ahead = gp && ghostAt(best.pts, lap.time + GHOST_LOOK);
+    ghost.visible = !!gp;
+    if (gp) {
+      ghost.position.copy(gp);
+      if (ahead && ahead.distanceToSquared(gp) > 1e-10) ghost.quaternion.setFromUnitVectors(Z, ahead.sub(gp).normalize());
+    }
   }
+  pointToRing(track.gates[Math.min(lap.next, track.gates.length - 1)].pos, !lap.done);
   $('racetime').textContent = clock2(lap.total());
   $('racegates').textContent = `${lap.next}/${track.gates.length}`;
 }

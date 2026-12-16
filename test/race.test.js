@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildTrack, keepOnTrack, createLap, trackLats, HALF, GATES, SAMPLES } from '../src/race.js';
+import { buildTrack, keepOnTrack, createLap, trackLats, createRecorder, ghostAt, songKey, HALF, GATES, SAMPLES, GHOST_DT } from '../src/race.js';
 import { createFlyer } from '../src/fly.js';
 
 const ground = (d) => 1.15 + 0.1 * Math.sin(d.x * 40) * Math.cos(d.z * 33);
@@ -64,4 +64,22 @@ test('flying beside a ring is a miss with a time penalty', () => {
   lap.update(1, g.pos.clone().addScaledVector(g.tan, -0.01).multiplyScalar(1.2));
   assert.equal(lap.update(1, g.pos.clone().addScaledVector(g.tan, 0.01).multiplyScalar(1.2)), 'miss');
   assert.equal(lap.total(), 2 + 2);
+});
+
+test('ghost replays the recorded path and the lap keeps splits', () => {
+  const rec = createRecorder();
+  for (let t = 0; t <= 2; t += 1 / 60) rec.add(t, new THREE.Vector3(t, 1, 0));
+  assert.ok(Math.abs(ghostAt(rec.pts, 1.05).x - 1.05) < 1e-3);
+  assert.equal(ghostAt(rec.pts, 5), null, 'gone after its lap');
+  assert.ok(Math.abs(rec.pts.length / 3 - (2 / GHOST_DT + 1)) <= 1);
+  const tr = buildTrack(A, groundAt), lap = createLap(tr), g = tr.gates[0];
+  lap.update(1, g.pos.clone().addScaledVector(g.tan, -0.01));
+  lap.update(1, g.pos.clone().addScaledVector(g.tan, 0.01));
+  assert.deepEqual(lap.splits, [2]);
+});
+
+test('each song gets its own key', () => {
+  const d = { heights: Uint8Array.from({ length: 500 }, (_, i) => i % 251), duration: 100 };
+  assert.equal(songKey(d), songKey({ ...d }));
+  assert.notEqual(songKey(d), songKey({ ...d, duration: 101 }));
 });

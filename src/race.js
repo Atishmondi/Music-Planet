@@ -73,7 +73,7 @@ export function keepOnTrack(track, p) {
 
 // Lap state: timer, gates in order. A gate counts when you cross its plane; outside the ring is a miss (+PENALTY s).
 export function createLap(track) {
-  const lap = { next: 0, time: 0, missed: 0, done: false, prev: null };
+  const lap = { next: 0, time: 0, missed: 0, done: false, prev: null, splits: [] }; // splits: total time at each gate
   lap.update = (dt, P) => {
     if (lap.done) return null;
     lap.time += dt;
@@ -84,6 +84,7 @@ export function createLap(track) {
       ev = off < RING ? 'pass' : 'miss';
       if (ev === 'miss') lap.missed++;
       lap.next++;
+      lap.splits.push(lap.time + lap.missed * PENALTY);
       lap.prev = null;
       if (lap.next === track.gates.length) { lap.done = true; return 'finish'; }
       return ev;
@@ -93,6 +94,28 @@ export function createLap(track) {
   };
   lap.total = () => lap.time + lap.missed * PENALTY;
   return lap;
+}
+
+// Ghost: your position every GHOST_DT seconds of lap time, as a flat [x, y, z, ...] list.
+export const GHOST_DT = 0.1;
+export function createRecorder() {
+  const pts = [];
+  return { pts, add(t, P) { while (pts.length / 3 * GHOST_DT <= t) pts.push(+P.x.toFixed(5), +P.y.toFixed(5), +P.z.toFixed(5)); } };
+}
+// Ghost position at lap time t (null once its lap is over).
+export function ghostAt(pts, t, out = new THREE.Vector3()) {
+  const n = pts.length / 3, x = t / GHOST_DT;
+  if (!n || x > n - 1) return null;
+  const i = Math.floor(x), f = x - i, j = Math.min(i + 1, n - 1);
+  return out.set(pts[i * 3] + (pts[j * 3] - pts[i * 3]) * f, pts[i * 3 + 1] + (pts[j * 3 + 1] - pts[i * 3 + 1]) * f, pts[i * 3 + 2] + (pts[j * 3 + 2] - pts[i * 3 + 2]) * f);
+}
+// Short id for a song's world, so each song keeps its own best lap.
+export function songKey(d) {
+  let h = 2166136261;
+  const mix = (v) => { h = Math.imul(h ^ (v & 0xffff), 16777619) >>> 0; };
+  for (let i = 0; i < d.heights.length; i += 7) mix(d.heights[i]);
+  mix(Math.round((d.duration || 0) * 100));
+  return h.toString(36);
 }
 
 // Gold rings and the two see-through side walls, in the planet's own frame.
@@ -149,4 +172,12 @@ export function trackMeshes(track) {
   const show = (next) => rings.forEach((m, i) => { m.material.uniforms.uFade.value = i < next ? 0 : i === next ? 1 : 0.45; m.visible = i >= next; m.scale.setScalar(i === next ? 1.1 : 1); });
   show(0);
   return { group, show, dispose() { group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); } };
+}
+
+// Ghost glider: a small see-through dart, nose along +z.
+export function ghostMesh() {
+  const geo = new THREE.ConeGeometry(0.008, 0.026, 4).rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.visible = false;
+  return m;
 }
