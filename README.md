@@ -50,9 +50,22 @@ Pick a world: **Blocks** (the default: the planet built from cube columns, block
 
 - **Choose a song** of your own, or press **Play** to hear the demo
 - **Fly** in first person: click to look around (or drag on touch), <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move, <kbd>Space</kbd> boost, <kbd>E</kbd> up, <kbd>Q</kbd> down, <kbd>Esc</kbd> frees the mouse, <kbd>F</kbd> lands
-- **Share link** to send a planet anyone can spin in 3D
+- **Race** the song: in fly mode, once the planet has grown, press <kbd>R</kbd>
+- **Share link** to send a planet anyone can spin in 3D, with your best lap so they can race your ghost
+- **How to play** (top right) explains everything in one place
 
 Your song stays on your computer. The listening happens in your browser, nothing is uploaded, and a shared link carries the planet without the song.
+
+## Race the song
+
+Every song builds its own one-lap track around the planet. Sections swing it side to side, drops add S-bends, and the music sets your speed.
+
+- Fly through **24 rings** in order; the last one is white, the finish. A missed ring adds **+2 s**
+- Rails on both sides keep you on the track, but you can fly over or under them
+- Louder parts are faster, drops give a surge, and a ring taken **on the beat** gives a boost
+- Your best lap on each song comes back as a **ghost** to race, with green or red gaps at every ring
+- The finish card shows your time for each part of the song
+- On a phone: tilt to steer, with restart and land buttons under the timer
 
 ## Run it locally
 
