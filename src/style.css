@@ -110,7 +110,8 @@ body[data-look="fortnite"] { background: radial-gradient(ellipse at 70% 20%, #7a
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); touch-action: none; user-select: none; -webkit-user-select: none; }
 .steer .button .ic, .climb .button .ic { width: 22px; height: 22px; stroke-width: 2; }
 .steer .button:active, .climb .button:active { background: var(--solid); color: var(--ink); }
-.credit { position: fixed; top: 14px; right: 18px; margin: 0; color: var(--text-3); font-size: 13px; pointer-events: none; }
+.credit { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); margin: 0; color: var(--text-3); font-size: 13px; letter-spacing: .02em; pointer-events: none; }
+@media (max-width: 600px) { .credit { bottom: calc(46vh + 18px); right: 16px; font-size: 12px; } .flying .credit, .racing .credit { display: none; } } /* sits just above the bottom sheet; pads take that spot in flight */
 .drop { position: fixed; inset: 16px; border: 2px dashed var(--accent); border-radius: 16px; display: none; place-items: center; font-size: 24px; background: #03040acc; }
 .dragging .drop { display: grid; }
 
