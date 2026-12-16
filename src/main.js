@@ -56,6 +56,7 @@ function setFlying(on) {
   else if (document.activeElement === document.body) $('fly').focus(); // keyboard users land where they took off
   $('fly').textContent = on ? 'Land' : 'Fly';
   $('climb').hidden = $('steer').hidden = $('crosshair').hidden = !on;
+  $('flykeys').hidden = !on; $('keys').hidden = on;
   if (!on && document.pointerLockElement) document.exitPointerLock();
 }
 // Looking around while flying: click the scene to grab the mouse; touch and pen drag instead.

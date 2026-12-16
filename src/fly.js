@@ -4,9 +4,9 @@ import * as THREE from 'three';
 // so you ride along while it spins and pulses.
 const KEYS = {
   KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', KeyD: 'right', ArrowLeft: 'turnL', ArrowRight: 'turnR',
-  Space: 'up', KeyE: 'up', ShiftLeft: 'down', ShiftRight: 'down', KeyQ: 'down', KeyR: 'fast',
+  Space: 'fast', KeyE: 'up', ShiftLeft: 'down', ShiftRight: 'down', KeyQ: 'down',
 };
-// Creative-style flight: first person, mouse (or drag) to look, WASD to move and strafe, Space/Shift straight up and down.
+// Creative-style flight: first person, mouse (or drag) to look, WASD to move and strafe, E/Shift straight up and down, Space to boost.
 const SPEED = 0.12, FAST = 2.5, CLIMB = 0.05, EYE = 0.006, MAX_ALT = 0.5, LOOK = 0.0025, TURN = 1.6;
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
 
