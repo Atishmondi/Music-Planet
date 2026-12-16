@@ -40,6 +40,13 @@ scene.add(planet.group);
 if (import.meta.env.DEV) window.planet = planet; // test handle, dev server only
 
 // Looks: colour and mood only, the planet's shape stays the same.
+// Hide or show the panel body, so the planet gets the whole screen.
+$('collapse').onclick = () => {
+  const open = $('collapse').getAttribute('aria-expanded') !== 'true';
+  $('collapse').setAttribute('aria-expanded', open);
+  $('collapse').setAttribute('aria-label', open ? 'Hide panel' : 'Show panel');
+  $('panel').classList.toggle('collapsed', !open);
+};
 // Worlds: the same planet drawn as blocks or as the classic smooth toy planet.
 for (const b of document.querySelectorAll('[data-world]')) b.onclick = () => {
   planet.setWorld(b.dataset.world);
@@ -62,9 +69,10 @@ function setFlying(on) {
   if (!on) controls.update();
   if (on) document.activeElement?.blur(); // so arrows and Space fly instead of moving the slider or pressing buttons
   else if (document.activeElement === document.body) $('fly').focus(); // keyboard users land where they took off
-  $('fly').textContent = on ? 'Land' : 'Fly';
+  $('fly').querySelector('span').textContent = on ? 'Land' : 'Fly';
   $('climb').hidden = $('steer').hidden = $('crosshair').hidden = !on;
   $('flykeys').hidden = !on; $('keys').hidden = on;
+  document.body.classList.toggle('flying', on);
   if (!on && document.pointerLockElement) document.exitPointerLock();
 }
 // Looking around while flying: click the scene to grab the mouse; touch and pen drag instead.
@@ -139,7 +147,7 @@ function startRace() {
   $('racebest').textContent = best ? `${linkGhost ? 'Their lap' : 'Best'} ${clock2(best.total)}` : '';
   $('racedelta').textContent = '';
   audio.pause(); audio.currentTime = 0;
-  $('racehud').hidden = false; $('race').textContent = 'Restart'; document.body.classList.add('racing');
+  $('racehud').hidden = false; $('race').querySelector('span').textContent = 'Restart'; document.body.classList.add('racing');
   raceMsg(String(COUNT)); SFX.tick();
 }
 function endRace() {
@@ -148,7 +156,7 @@ function endRace() {
   planet.atmo.visible = true;
   fly.bound = null; fly.speed = 1; race = null;
   audio.pause();
-  $('racehud').hidden = true; $('ringarrow').hidden = true; document.body.classList.remove('racing'); $('race').textContent = 'Race'; raceMsg('');
+  $('racehud').hidden = true; $('ringarrow').hidden = true; document.body.classList.remove('racing'); $('race').querySelector('span').textContent = 'Race'; raceMsg('');
 }
 const ringV = new THREE.Vector3();
 // Arrow at the screen edge toward the next ring when it's off screen or behind you.
@@ -328,7 +336,6 @@ function showInsights(d) {
       b.type = 'button';
       b.className = 'dropmark';
       b.style.left = `${(t / dur) * 100}%`;
-      b.textContent = '\u25B2';
       b.title = `Drop, ${mmss(t)}`;
       b.setAttribute('aria-label', b.title);
       b.onclick = () => seekTo(t);
@@ -428,7 +435,7 @@ function play() {
     status(e.name === 'NotAllowedError' ? 'Press Play to start.' : UNREADABLE);
   });
 }
-function syncButton() { $('play').textContent = audio.paused ? 'Play' : 'Pause'; }
+function syncButton() { $('play').dataset.playing = !audio.paused; $('play').setAttribute('aria-label', audio.paused ? 'Play' : 'Pause'); }
 audio.addEventListener('play', () => { if (fresh) { status(''); fresh = false; } syncButton(); });
 audio.addEventListener('error', () => { if (audio.getAttribute('src')) { grown = true; status(UNREADABLE); syncButton(); } });
 audio.addEventListener('pause', syncButton);
